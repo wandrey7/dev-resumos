@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Perfil {
+  admin
+  usuario
+}
+
+model Categoria {
+  id          String       @id @default(uuid())
+  nome        String       @unique
+  slug        String       @unique
+  descricao   String
+  icone       String?
+  ordem       Int          @default(0)
+  tecnologias Tecnologia[]
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@map("categorias")
+}
+
+model Tecnologia {
+  id          String     @id @default(uuid())
+  nome        String     @unique
+  slug        String     @unique
+  descricao   String
+  resumo      String?
+  versao      String?
+  icone       String?
+  popular     Boolean    @default(false)
+  recente     Boolean    @default(false)
+  categoriaId String     @map("categoria_id")
+  categoria   Categoria  @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  conteudos   Conteudo[]
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@index([categoriaId])
+  @@map("tecnologias")
+}
+
+model Conteudo {
+  id           String          @id @default(uuid())
+  tecnologiaId String          @map("tecnologia_id")
+  tecnologia   Tecnologia      @relation(fields: [tecnologiaId], references: [id], onDelete: Cascade)
+  titulo       String
+  slug         String
+  texto        String
+  ordem        Int             @default(0)
+  exemplos     ExemploCodigo[]
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@unique([tecnologiaId, slug])
+  @@index([tecnologiaId, ordem])
+  @@map("conteudos")
+}
+
+model ExemploCodigo {
+  id         String   @id @default(uuid())
+  conteudoId String   @map("conteudo_id")
+  conteudo   Conteudo @relation(fields: [conteudoId], references: [id], onDelete: Cascade)
+  titulo     String
+  linguagem  String
+  codigo     String
+  explicacao String?
+  ordem      Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([conteudoId, ordem])
+  @@map("exemplos_codigo")
+}
+
+model Usuario {
+  id        String   @id @default(uuid())
+  nome      String
+  email     String   @unique
+  perfil    Perfil   @default(usuario)
+  senhaHash String   @map("senha_hash")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@map("usuarios")
+}
