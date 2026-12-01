@@ -12,17 +12,27 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-## Acesso administrativo de demonstração
+## Autenticação e usuários
 
-Use `/login` com:
+O login, cadastro, recuperação de senha e o CRUD de usuários usam a API NestJS
+em `backend/`. As senhas são armazenadas com hash bcrypt e o acesso é protegido
+por token JWT com expiração.
 
-- **E-mail:** `admin@devresumos.com.br`
-- **Senha:** `password123`
+O administrador inicial é criado pelo seed a partir das variáveis
+`ADMIN_EMAIL` e `ADMIN_SENHA` (veja `backend/.env.example`). Não há credenciais
+fixas no código do front-end.
 
-A conta é criada automaticamente no armazenamento local do navegador no
-primeiro login. Categorias, tecnologias e demais dados também são locais e não
-são sincronizados entre dispositivos. Esse acesso é apenas para demonstração;
-não use essas credenciais nem a autenticação local para proteger dados reais.
+```bash
+cd backend
+cp .env.example .env   # preencha banco, JWT_SECRET, ADMIN_EMAIL e ADMIN_SENHA
+npm install
+npm run db:migrate
+npm run db:seed
+npm run start:dev
+```
+
+Categorias, tecnologias e conteúdos ainda são armazenados localmente no
+navegador; apenas as contas de usuário são sincronizadas com o servidor.
 
 ## Consulta de tecnologias
 

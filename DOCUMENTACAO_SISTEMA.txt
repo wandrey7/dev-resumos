@@ -1,20 +1,18 @@
 DEVRESUMOS - ACESSO E CATEGORIAS
 ================================
 
-ACESSO ADMINISTRATIVO DE DEMONSTRACAO
--------------------------------------
-Abra /login e utilize:
+ACESSO ADMINISTRATIVO
+---------------------
+O cadastro publico sempre cria usuarios com perfil "usuario". O primeiro
+administrador e criado pelo seed do backend, usando as variaveis ADMIN_EMAIL e
+ADMIN_SENHA definidas em backend/.env. Depois de entrar em /login, a opcao
+Admin (ou /admin) gerencia categorias, tecnologias, conteudos, exemplos de
+codigo e usuarios.
 
-E-mail: admin@devresumos.com.br
-Senha:  password123
-
-A conta administrativa e criada no armazenamento local do navegador no
-primeiro login. Depois de entrar, abra /admin para gerenciar categorias,
-tecnologias, conteudos, exemplos de codigo e usuarios.
-
-O acesso e exclusivamente demonstrativo. O projeto nao possui servidor de
-autenticacao: credenciais, sessao e dados ficam no navegador atual. Nao utilize
-essa conta ou a protecao local para dados reais ou em producao.
+A autenticacao e feita pela API NestJS: as senhas usam hash bcrypt e a sessao
+usa um token JWT com expiracao. O token e enviado pelo cabecalho Authorization
+e o painel administrativo exige perfil admin, retornando 401 sem token e 403
+sem permissao. Nao existem credenciais fixas no front-end.
 
 CATEGORIAS
 ----------
@@ -25,5 +23,5 @@ tecnologias associadas. Cada tecnologia pode ser pesquisada pela pagina
 
 Administradores podem criar, editar e excluir categorias no painel /admin.
 Uma categoria vinculada a tecnologias nao pode ser excluida; primeiro altere
-ou remova os vinculos das tecnologias. As alteracoes ficam salvas no
-localStorage deste navegador.
+ou remova os vinculos das tecnologias. Categorias, tecnologias e conteudos
+ainda ficam salvos no localStorage deste navegador.
