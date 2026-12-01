@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -817,9 +818,39 @@ async function main() {
   await prisma.conteudo.createMany({ data: conteudos });
   await prisma.exemploCodigo.createMany({ data: exemplos });
 
+  await criarAdmin();
+
   console.log(
     `Seed concluído: ${categorias.length} categorias, ${tecnologias.length} tecnologias, ${conteudos.length} conteúdos, ${exemplos.length} exemplos.`,
   );
+}
+
+async function criarAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const senha = process.env.ADMIN_SENHA;
+
+  if (!email || !senha) {
+    console.warn(
+      'ADMIN_EMAIL/ADMIN_SENHA não definidos: nenhum administrador foi criado.',
+    );
+    return;
+  }
+  if (senha.length < 8) {
+    throw new Error('ADMIN_SENHA deve ter no mínimo 8 caracteres.');
+  }
+
+  const senhaHash = await bcrypt.hash(senha, 10);
+  await prisma.usuario.upsert({
+    where: { email },
+    update: { nome: 'Administrador DevResumos', perfil: 'admin', senhaHash },
+    create: {
+      nome: 'Administrador DevResumos',
+      email,
+      perfil: 'admin',
+      senhaHash,
+    },
+  });
+  console.log(`Administrador do seed: ${email}`);
 }
 
 main()
