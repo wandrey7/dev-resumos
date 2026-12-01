@@ -26,6 +26,12 @@ export const routes: Routes = [
       import('./pages/pesquisa/pesquisa.component').then((m) => m.PesquisaComponent),
   },
   {
+    path: 'tecnologia/:slug',
+    title: 'DevResumos · Tecnologia',
+    loadComponent: () =>
+      import('./pages/tecnologia/tecnologia.component').then((m) => m.TecnologiaComponent),
+  },
+  {
     path: 'login',
     title: 'DevResumos · Entrar',
     loadComponent: () =>

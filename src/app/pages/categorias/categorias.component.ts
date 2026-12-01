@@ -4,11 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { DadosService } from '../../core/services/dados.service';
 import { CardCategoriaComponent } from '../../shared/card-categoria/card-categoria.component';
+import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecnologia.component';
 
 @Component({
   selector: 'app-categorias',
   standalone: true,
-  imports: [RouterLink, CardCategoriaComponent],
+  imports: [RouterLink, CardCategoriaComponent, CardTecnologiaComponent],
   template: `
     <div class="page-container">
       @if (categoriaSelecionada(); as categoria) {
@@ -35,26 +36,7 @@ import { CardCategoriaComponent } from '../../shared/card-categoria/card-categor
           @if (tecnologiasDaCategoria().length) {
             <div class="tech-grid">
               @for (tecnologia of tecnologiasDaCategoria(); track tecnologia.id) {
-                <a
-                  class="card-tecnologia"
-                  routerLink="/pesquisa"
-                  [queryParams]="{ q: tecnologia.nome }"
-                >
-                  <div class="card-tec-top">
-                    <div class="card-tec-title-area">
-                      <span class="card-tec-initial">{{ tecnologia.nome.substring(0, 2) }}</span>
-                      <div>
-                        <h3 class="card-tec-title">{{ tecnologia.nome }}</h3>
-                        <span class="card-tec-cat">{{ categoria.nome }}</span>
-                      </div>
-                    </div>
-                    @if (tecnologia.versao) {
-                      <span class="card-tec-version">{{ tecnologia.versao }}</span>
-                    }
-                  </div>
-                  <p class="card-tec-desc">{{ tecnologia.descricao }}</p>
-                  <span class="card-tec-action">Pesquisar resumos e sintaxes →</span>
-                </a>
+                <app-card-tecnologia [tecnologia]="tecnologia" />
               }
             </div>
           } @else {
@@ -93,6 +75,54 @@ import { CardCategoriaComponent } from '../../shared/card-categoria/card-categor
         }
       }
     </div>
+  `,
+  styles: `
+    .page-container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 3rem;
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+    }
+
+    .back-link {
+      color: var(--accent-primary);
+    }
+
+    .category-hero-card {
+      margin-top: 1.5rem;
+      padding: 1.5rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .category-meta-badge {
+      color: var(--accent-primary);
+      font-size: 0.85rem;
+    }
+
+    .page-title {
+      margin: 0.25rem 0;
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      line-height: 1.2;
+    }
+
+    .page-desc {
+      color: var(--text-secondary);
+    }
+
+    .section-container {
+      padding: 2rem 0 0;
+    }
+
+    app-card-categoria,
+    app-card-tecnologia {
+      display: grid;
+      min-width: 0;
+    }
   `,
 })
 export class CategoriasComponent {

@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Categoria, Conteudo, ExemploCodigo, Tecnologia } from '../models/models';
+import { conteudosIntrodutorios, exemplosIntrodutorios, novasTecnologiasIniciais } from './guias-iniciais';
+
+const VERSAO_GUIAS_INICIAIS = 'devresumos_guias_iniciais_v1';
 
 @Injectable({ providedIn: 'root' })
 export class DadosService {
@@ -34,6 +37,7 @@ export class DadosService {
     { id: 't-python', nome: 'Python', slug: 'python', descricao: 'Linguagem simples e versátil para scripts, dados e web.', categoriaId: 'c-linguagens', categoriaNome: 'Linguagens', popular: true, recente: false, versao: '3.13' },
     { id: 't-sql', nome: 'SQL', slug: 'sql', descricao: 'Linguagem para consultar e manipular bancos de dados relacionais.', categoriaId: 'c-bancos', categoriaNome: 'Bancos de Dados', popular: true, recente: false },
     { id: 't-html', nome: 'HTML', slug: 'html', descricao: 'Linguagem de marcação para estruturar páginas web.', categoriaId: 'c-web', categoriaNome: 'Web', popular: false, recente: true, versao: '5' },
+    ...novasTecnologiasIniciais,
   ]);
 
   private readonly conteudosSubject = new BehaviorSubject<Conteudo[]>([
@@ -46,6 +50,7 @@ export class DadosService {
     { id: 'c-sql-select', tecnologiaId: 't-sql', titulo: 'SELECT', slug: 'select', texto: 'Consulta de dados em tabelas.', ordem: 1 },
     { id: 'c-sql-join', tecnologiaId: 't-sql', titulo: 'JOIN', slug: 'join', texto: 'Combinação de linhas de duas ou mais tabelas.', ordem: 2 },
     { id: 'c-html-formularios', tecnologiaId: 't-html', titulo: 'Formulários', slug: 'formularios', texto: 'Campos e botões para entrada de dados.', ordem: 1 },
+    ...conteudosIntrodutorios,
   ]);
 
   private readonly exemplosSubject = new BehaviorSubject<ExemploCodigo[]>([
@@ -61,6 +66,7 @@ export class DadosService {
     { id: 'e-sql-1', conteudoId: 'c-sql-select', titulo: 'Selecionando colunas', linguagem: 'sql', codigo: 'SELECT nome, email FROM usuarios;' },
     { id: 'e-sql-2', conteudoId: 'c-sql-join', titulo: 'INNER JOIN', linguagem: 'sql', codigo: 'SELECT * FROM a INNER JOIN b ON a.id = b.a_id;' },
     { id: 'e-html-1', conteudoId: 'c-html-formularios', titulo: 'Campo de texto e botão', linguagem: 'html', codigo: '<input type="text"><button>Enviar</button>' },
+    ...exemplosIntrodutorios,
   ]);
 
   constructor() {
@@ -68,6 +74,7 @@ export class DadosService {
     this.restaurarLista('devresumos_tecnologias', this.tecnologiasSubject);
     this.restaurarLista('devresumos_conteudos', this.conteudosSubject);
     this.restaurarLista('devresumos_exemplos', this.exemplosSubject);
+    this.instalarGuiasIniciais();
   }
 
   readonly categorias$: Observable<Categoria[]> = this.categoriasSubject.asObservable();
@@ -302,6 +309,73 @@ export class DadosService {
     } catch (error) {
       console.error(`Não foi possível restaurar "${chave}". Os dados iniciais serão usados.`, error);
       window.localStorage.removeItem(chave);
+    }
+  }
+
+  private instalarGuiasIniciais(): void {
+    if (typeof window === 'undefined') return;
+
+    try {
+      if (window.localStorage.getItem(VERSAO_GUIAS_INICIAIS)) return;
+
+      const tecnologias = [...this.getTecnologias()];
+      if (this.getCategorias().some((categoria) => categoria.id === 'c-linguagens')) {
+        for (const nova of novasTecnologiasIniciais) {
+          if (!tecnologias.some((item) => item.id === nova.id || item.slug.toLowerCase() === nova.slug)) {
+            tecnologias.push(nova);
+          }
+        }
+      }
+
+      const idsNovasTecnologias = new Set(novasTecnologiasIniciais.map((item) => item.id));
+      const tecnologiasElegiveis = new Set(
+        tecnologias.filter((item) => {
+          if (!idsNovasTecnologias.has(item.id)) return true;
+          return novasTecnologiasIniciais.some((nova) => nova.id === item.id && nova.slug === item.slug);
+        }).map((item) => item.id),
+      );
+      const conteudos = [...this.getConteudos()];
+      for (const novo of conteudosIntrodutorios) {
+        if (
+          tecnologiasElegiveis.has(novo.tecnologiaId) &&
+          !conteudos.some((item) =>
+            item.id === novo.id || (item.tecnologiaId === novo.tecnologiaId && item.slug === novo.slug),
+          )
+        ) {
+          conteudos.push(novo);
+        }
+      }
+
+      const idsConteudos = new Set(
+        conteudosIntrodutorios.filter((inicial) =>
+          tecnologiasElegiveis.has(inicial.tecnologiaId) &&
+          conteudos.some((item) =>
+            item.id === inicial.id &&
+            item.tecnologiaId === inicial.tecnologiaId &&
+            item.slug === inicial.slug,
+          ),
+        ).map((item) => item.id),
+      );
+      const exemplos = [...this.getExemplos()];
+      for (const novo of exemplosIntrodutorios) {
+        if (idsConteudos.has(novo.conteudoId) && !exemplos.some((item) => item.id === novo.id)) {
+          exemplos.push(novo);
+        }
+      }
+
+      if (tecnologias.length !== this.getTecnologias().length) {
+        this.publicarLista('devresumos_tecnologias', this.tecnologiasSubject, tecnologias);
+      }
+      if (conteudos.length !== this.getConteudos().length) {
+        this.publicarLista('devresumos_conteudos', this.conteudosSubject, conteudos);
+      }
+      if (exemplos.length !== this.getExemplos().length) {
+        this.publicarLista('devresumos_exemplos', this.exemplosSubject, exemplos);
+      }
+      window.localStorage.setItem(VERSAO_GUIAS_INICIAIS, '1');
+    } catch (error) {
+      console.error('Não foi possível instalar os guias iniciais.', error);
+      throw new Error('Não foi possível atualizar os guias. Verifique o armazenamento do navegador e tente novamente.');
     }
   }
 
