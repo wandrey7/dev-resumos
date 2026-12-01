@@ -227,7 +227,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
             </section>
           </div>
           <p class="admin-dashboard-local-note">
-            Os dados são armazenados neste navegador e não são sincronizados com outros dispositivos.
+            As contas de usuário são sincronizadas com o servidor. Categorias, tecnologias e conteúdos permanecem locais nesta etapa.
           </p>
         </section>
 
@@ -721,7 +721,7 @@ export class AdminComponent implements OnInit {
     this.dadosService.categorias$.subscribe(list => (this.categorias = list));
     this.dadosService.conteudos$.subscribe(list => (this.conteudos = list));
     this.dadosService.exemplos$.subscribe(list => (this.exemplos = list));
-    this.usuarios = this.authService.getUsuarios();
+    void this.carregarUsuarios();
     this.route.paramMap.subscribe(params => {
       const secao = params.get('secao');
       const secoes: SecaoAdmin[] = ['inicio', 'usuarios', 'tecnologias', 'categorias', 'conteudos', 'exemplos'];
@@ -743,9 +743,17 @@ export class AdminComponent implements OnInit {
     this.router.navigate(['/admin', secao]);
   }
 
-  sair() {
-    this.authService.logout();
+  async sair(): Promise<void> {
+    await this.authService.logout();
     void this.router.navigate(['/']);
+  }
+
+  private async carregarUsuarios(): Promise<void> {
+    try {
+      this.usuarios = await this.authService.getUsuarios();
+    } catch (error) {
+      this.exibirErro(this.mensagemDaFalha(error));
+    }
   }
 
   // Getters para títulos e rótulos
@@ -1102,12 +1110,12 @@ export class AdminComponent implements OnInit {
     }
     try {
       const { senha, ...dadosUsuario } = val;
-      const usuarioSalvo = await this.authService.salvarUsuario({
+      await this.authService.salvarUsuario({
         id: this.editandoId || undefined,
         ...dadosUsuario,
         senha,
       });
-      this.usuarios = this.authService.getUsuarios();
+      await this.carregarUsuarios();
       this.exibirSucesso(
         this.editandoId ? `Usuário "${val.nome}" atualizado com sucesso!` : `Usuário "${val.nome}" cadastrado com sucesso!`
       );
@@ -1139,7 +1147,7 @@ export class AdminComponent implements OnInit {
     this.itemParaExcluir = null;
   }
 
-  executarExclusao() {
+  async executarExclusao(): Promise<void> {
     if (!this.itemParaExcluir) return;
     const { tipo, id, nome } = this.itemParaExcluir;
 
@@ -1157,8 +1165,8 @@ export class AdminComponent implements OnInit {
       } else if (tipo === 'exemplo') {
         this.dadosService.excluirExemplo(id);
       } else {
-        this.authService.excluirUsuario(id);
-        this.usuarios = this.authService.getUsuarios();
+        await this.authService.excluirUsuario(id);
+        await this.carregarUsuarios();
       }
 
       this.exibirSucesso(`"${nome}" foi excluído com sucesso!`);

@@ -110,8 +110,8 @@ export class CabecalhoComponent {
     this.menuMobileAberto = false;
   }
 
-  sair(): void {
-    this.auth.logout();
+  async sair(): Promise<void> {
+    await this.auth.logout();
     this.fecharMenuMobile();
     void this.router.navigate(['/']);
   }

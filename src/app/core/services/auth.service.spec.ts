@@ -1,121 +1,110 @@
 import { TestBed } from '@angular/core/testing';
-import { AuthService } from './auth.service';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AuthService, API_URL } from './auth.service';
+import { Usuario } from '../models/models';
+
+const USUARIO: Usuario = {
+  id: 'usr-1',
+  nome: 'Ana Souza',
+  email: 'ana@exemplo.com',
+  perfil: 'usuario',
+  criadoEm: '2026-01-01T00:00:00.000Z',
+};
 
 describe('AuthService', () => {
   let auth: AuthService;
+  let http: HttpTestingController;
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('cadastra e entra com a senha correta', async () => {
-    expect(await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234')).toEqual({ ok: true });
-    expect(await auth.login('ana@exemplo.com', 'senha1234')).toBe(true);
-    expect(auth.usuarioAtual()?.email).toBe('ana@exemplo.com');
+  afterEach(() => http.verify());
+
+  it('login guarda o token e o perfil devolvido pela API', async () => {
+    const resultado = auth.login('ana@exemplo.com', 'senha123');
+
+    const req = http.expectOne(`${API_URL}/auth/login`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ access_token: 'token-jwt', usuario: USUARIO });
+
+    expect(await resultado).toBe(true);
+    expect(localStorage.getItem('devresumos_token')).toBe('token-jwt');
+    expect(auth.usuarioAtual()).toEqual(USUARIO);
     expect(auth.ehAdmin).toBe(false);
   });
 
-  it('nunca guarda a senha em texto puro (RNF04)', async () => {
-    await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
-    expect(localStorage.getItem('devresumos_usuarios')).not.toContain('senha1234');
+  it('login inválido retorna false sem detalhar o erro', async () => {
+    const resultado = auth.login('ana@exemplo.com', 'errada');
+
+    http
+      .expectOne(`${API_URL}/auth/login`)
+      .flush({ message: 'E-mail ou senha inválidos' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await resultado).toBe(false);
+    expect(auth.usuarioAtual()).toBeNull();
+    expect(localStorage.getItem('devresumos_token')).toBeNull();
   });
 
-  it('rejeita senha errada sem dizer qual campo errou', async () => {
-    await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
-    expect(await auth.login('ana@exemplo.com', 'senha-errada')).toBe(false);
-    expect(await auth.login('nao-existe@exemplo.com', 'senha1234')).toBe(false);
-  });
+  it('cadastro retorna ok no sucesso e campo no e-mail duplicado', async () => {
+    const sucesso = auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
+    http.expectOne(`${API_URL}/auth/cadastro`).flush(USUARIO);
+    expect(await sucesso).toEqual({ ok: true });
 
-  it('rejeita e-mail duplicado na validação simulada de servidor', async () => {
-    await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
-    expect(await auth.cadastrar('Bia', 'ana@exemplo.com', 'outrasenha')).toMatchObject({
+    const duplicado = auth.cadastrar('Ana', 'ana@exemplo.com', 'senha1234');
+    http
+      .expectOne(`${API_URL}/auth/cadastro`)
+      .flush(
+        { message: 'Este e-mail já está cadastrado.', campo: 'email' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    expect(await duplicado).toEqual({
       ok: false,
+      erro: 'Este e-mail já está cadastrado.',
       campo: 'email',
     });
   });
 
-  it('exige senha com 8+ caracteres', async () => {
-    expect(await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'curta')).toMatchObject({
-      ok: false,
-      campo: 'senha',
-    });
-  });
-
-  it('e-mail com "admin" vira administrador', async () => {
-    await auth.cadastrar('Admin Dev', 'admin-pessoal@exemplo.com', 'senha1234');
-    await auth.login('admin-pessoal@exemplo.com', 'senha1234');
-    expect(auth.ehAdmin).toBe(true);
-  });
-
-  it('administra usuários sem armazenar a senha em texto puro', async () => {
-    await auth.cadastrar('Admin Dev', 'admin-pessoal@exemplo.com', 'senha1234');
-    await auth.login('admin-pessoal@exemplo.com', 'senha1234');
-
-    const usuario = await auth.salvarUsuario({
-      nome: 'Ana Souza',
-      email: 'ana@exemplo.com',
-      perfil: 'usuario',
-      senha: 'senha5678',
-    });
-
-    expect(auth.getUsuarios()).toContainEqual(usuario);
-    expect(localStorage.getItem('devresumos_usuarios')).not.toContain('senha5678');
-    expect(await auth.login('ana@exemplo.com', 'senha5678')).toBe(true);
-  });
-
-  it('permite entrar com a conta administrativa de demonstração', async () => {
-    expect(await auth.login('admin@devresumos.com.br', 'password123')).toBe(true);
-    expect(auth.usuarioAtual()?.perfil).toBe('admin');
-    expect(auth.getUsuarios().some((usuario) => usuario.email === 'admin@devresumos.com.br')).toBe(true);
-  });
-
-  it('migra a conta administrativa antiga sem manter a senha em texto puro', async () => {
-    localStorage.setItem(
-      'devresumos_usuarios',
-      JSON.stringify([
-        {
-          id: 'usr-admin-demo',
-          nome: 'Administrador DevResumos',
-          email: 'admin@devresumos.com.br',
-          perfil: 'admin',
-          criadoEm: '2026-01-01',
-          senha: 'senha-legada',
-        },
-      ]),
-    );
-
-    expect(await auth.login('admin@devresumos.com.br', 'password123')).toBe(true);
-    expect(localStorage.getItem('devresumos_usuarios')).not.toContain('senha-legada');
-  });
-
-  it('impede remover o último administrador', async () => {
-    await auth.login('admin@devresumos.com.br', 'password123');
-    auth.logout();
-    const [admin] = auth.getUsuarios();
-
-    expect(() => auth.excluirUsuario(admin.id)).toThrow('único administrador');
-    expect(auth.getUsuarios()).toContainEqual(admin);
-  });
-
-  it('logout encerra a sessão', async () => {
-    await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
-    await auth.login('ana@exemplo.com', 'senha1234');
-    auth.logout();
-    expect(auth.usuarioAtual()).toBeNull();
-    expect(localStorage.getItem('devresumos_sessao')).toBeNull();
-  });
-
-  it('sessão expirada não autentica', async () => {
-    await auth.cadastrar('Ana Souza', 'ana@exemplo.com', 'senha1234');
-    await auth.login('ana@exemplo.com', 'senha1234');
-    const sessao = JSON.parse(localStorage.getItem('devresumos_sessao')!);
-    sessao.expiraEm = Date.now() - 1000;
-    localStorage.setItem('devresumos_sessao', JSON.stringify(sessao));
-
+  function recriarComToken(): void {
     TestBed.resetTestingModule();
-    const novo = TestBed.configureTestingModule({}).inject(AuthService);
-    expect(novo.usuarioAtual()).toBeNull();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+  }
+
+  it('logout encerra a sessão local mesmo se a API falhar', async () => {
+    localStorage.setItem('devresumos_token', 'token-jwt');
+    recriarComToken();
+    http.expectOne(`${API_URL}/auth/me`).flush(USUARIO);
+    await auth.pronto;
+
+    const saida = auth.logout();
+    http.expectOne(`${API_URL}/auth/logout`).flush({}, { status: 401, statusText: 'Unauthorized' });
+    await saida;
+
+    expect(auth.usuarioAtual()).toBeNull();
+    expect(localStorage.getItem('devresumos_token')).toBeNull();
+  });
+
+  it('lista usuários com o token no cabeçalho', async () => {
+    localStorage.setItem('devresumos_token', 'token-jwt');
+    recriarComToken();
+    http.expectOne(`${API_URL}/auth/me`).flush(USUARIO);
+    await auth.pronto;
+
+    const lista = auth.getUsuarios();
+    const req = http.expectOne(`${API_URL}/usuarios`);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer token-jwt');
+    req.flush([USUARIO]);
+
+    expect(await lista).toEqual([USUARIO]);
   });
 });

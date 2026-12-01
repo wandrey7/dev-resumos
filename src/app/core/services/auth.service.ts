@@ -1,11 +1,7 @@
 import { Injectable, signal } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { Usuario } from '../models/models';
-
-interface UsuarioRegistro extends Usuario {
-  senhaHash: string;
-  senhaSalt: string;
-  senha?: string;
-}
 
 export interface ResultadoCadastro {
   ok: boolean;
@@ -13,27 +9,24 @@ export interface ResultadoCadastro {
   campo?: 'nome' | 'email' | 'senha';
 }
 
-const CHAVE_USUARIOS = 'devresumos_usuarios';
-const CHAVE_SESSAO = 'devresumos_sessao';
-const DURACAO_SESSAO_MS = 8 * 60 * 60 * 1000; // 8h (RF03)
-const ITERACOES_PBKDF2 = 100_000;
-const EMAIL_ADMIN_DEMO = 'admin@devresumos.com.br';
-const SENHA_ADMIN_DEMO = 'password123';
+interface RespostaLogin {
+  access_token: string;
+  usuario: Usuario;
+}
 
-/**
- * Auth simulada para o protótipo (front-end apenas): "base de usuários" e sessão
- * vivem no localStorage. Validação e hash ficam aqui, o que faria o papel do
- * servidor — quando houver API real, troca-se só esta classe.
- */
-// ponytail: sem backend, então PBKDF2 (Web Crypto nativo) em vez de bcrypt;
-// sessão é um registro local com expiração. Trocar por API/JWT quando existir.
+export const API_URL = 'http://localhost:3333/api';
+const CHAVE_TOKEN = 'devresumos_token';
+const MENSAGEM_GENERICA = 'Não foi possível concluir a ação. Tente novamente.';
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly _usuario = signal<Usuario | null>(null);
   readonly usuarioAtual = this._usuario.asReadonly();
+  /** Resolve depois de validar o token salvo contra o servidor. */
+  readonly pronto: Promise<void>;
 
-  constructor() {
-    this._usuario.set(this.lerSessaoValida());
+  constructor(private readonly http: HttpClient) {
+    this.pronto = this.lerToken() ? this.carregarPerfil() : Promise.resolve();
   }
 
   get ehAdmin(): boolean {
@@ -44,261 +37,137 @@ export class AuthService {
     return this._usuario() !== null;
   }
 
-  getUsuarios(): Usuario[] {
-    return this.lerUsuarios().map(({ senhaHash, senhaSalt, ...usuario }) => usuario);
-  }
-
-  async salvarUsuario(
-    dados: Partial<Usuario> & { senha?: string },
-  ): Promise<Usuario> {
-    await this.garantirContaAdminDemo();
-    const nome = dados.nome?.trim() ?? '';
-    const email = dados.email?.trim().toLowerCase() ?? '';
-    const senha = dados.senha ?? '';
-
-    if (nome.length < 3) throw new Error('O nome deve ter no mínimo 3 caracteres.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new Error('Informe um endereço de e-mail válido.');
-    }
-
-    const usuarios = this.lerUsuarios();
-    if (usuarios.some((usuario) => usuario.email === email && usuario.id !== dados.id)) {
-      throw new Error('Este e-mail já está cadastrado.');
-    }
-
-    const atual = dados.id ? usuarios.find((usuario) => usuario.id === dados.id) : undefined;
-    if (dados.id && !atual) throw new Error('O usuário selecionado não foi encontrado.');
-    if (!atual && senha.length < 8) {
-      throw new Error('A senha deve ter no mínimo 8 caracteres.');
-    }
-    if (senha && senha.length < 8) {
-      throw new Error('A senha deve ter no mínimo 8 caracteres.');
-    }
-
-    const usuario: UsuarioRegistro = {
-      ...atual,
-      id: atual?.id ?? `usr-${crypto.randomUUID()}`,
-      nome,
-      email,
-      perfil: dados.perfil === 'admin' ? 'admin' : 'usuario',
-      criadoEm: atual?.criadoEm ?? new Date().toISOString(),
-      senhaSalt: atual?.senhaSalt ?? '',
-      senhaHash: atual?.senhaHash ?? '',
-    };
-
-    if (senha) {
-      const salt = this.gerarSalt();
-      usuario.senhaSalt = this.paraHex(salt);
-      usuario.senhaHash = await this.derivarHash(senha, salt);
-    }
-
-    if (atual) {
-      usuarios[usuarios.indexOf(atual)] = usuario;
-    } else {
-      usuarios.push(usuario);
-    }
-    this.salvarUsuarios(usuarios);
-
-    const { senhaHash: _senhaHash, senhaSalt: _senhaSalt, ...usuarioPublico } = usuario;
-    if (this._usuario()?.id === usuario.id) this.iniciarSessao(usuarioPublico);
-    return usuarioPublico;
-  }
-
-  excluirUsuario(id: string): void {
-    if (this._usuario()?.id === id) {
-      throw new Error('Não é possível excluir o usuário conectado.');
-    }
-
-    const usuarios = this.lerUsuarios();
-    const usuario = usuarios.find((item) => item.id === id);
-    if (!usuario) throw new Error('O usuário selecionado não foi encontrado.');
-    if (
-      usuario.perfil === 'admin' &&
-      !usuarios.some((item) => item.id !== id && item.perfil === 'admin')
-    ) {
-      throw new Error('Não é possível excluir o único administrador cadastrado.');
-    }
-
-    this.salvarUsuarios(usuarios.filter((item) => item.id !== id));
-  }
-
-  /** Validação "de servidor" simulada + grava usuário com senha hasheada. */
   async cadastrar(nome: string, email: string, senha: string): Promise<ResultadoCadastro> {
-    await this.garantirContaAdminDemo();
-    const nomeLimpo = nome.trim();
-    const emailLimpo = email.trim().toLowerCase();
-
-    if (nomeLimpo.length < 3) {
-      return { ok: false, erro: 'O nome deve ter no mínimo 3 caracteres.', campo: 'nome' };
+    try {
+      await firstValueFrom(this.http.post(`${API_URL}/auth/cadastro`, { nome, email, senha }));
+      return { ok: true };
+    } catch (error) {
+      const { erro, campo } = this.extrairErro(error);
+      return { ok: false, erro, campo };
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
-      return { ok: false, erro: 'Informe um endereço de e-mail válido.', campo: 'email' };
-    }
-    if (senha.length < 8) {
-      return { ok: false, erro: 'A senha deve ter no mínimo 8 caracteres.', campo: 'senha' };
-    }
-    if (this.lerUsuarios().some((u) => u.email === emailLimpo)) {
-      return { ok: false, erro: 'Este e-mail já está cadastrado.', campo: 'email' };
-    }
-
-    const salt = this.gerarSalt();
-    const usuarios = this.lerUsuarios();
-    usuarios.push({
-      id: 'usr-' + crypto.randomUUID(),
-      nome: nomeLimpo,
-      email: emailLimpo,
-      // ponytail: regra de protótipo — e-mail com "admin" vira administrador.
-      perfil: emailLimpo.includes('admin') ? 'admin' : 'usuario',
-      criadoEm: new Date().toISOString(),
-      senhaSalt: this.paraHex(salt),
-      senhaHash: await this.derivarHash(senha, salt),
-    });
-    this.salvarUsuarios(usuarios);
-    return { ok: true };
   }
 
   async login(email: string, senha: string): Promise<boolean> {
-    await this.garantirContaAdminDemo();
-    const emailLimpo = email.trim().toLowerCase();
-    const registro = this.lerUsuarios().find((u) => u.email === emailLimpo);
-    if (!registro) return false;
-
-    const hash = await this.derivarHash(senha, this.deHex(registro.senhaSalt));
-    if (hash !== registro.senhaHash) return false;
-
-    const { senhaHash, senhaSalt, ...usuario } = registro;
-    this.iniciarSessao(usuario);
-    return true;
+    try {
+      const resposta = await firstValueFrom(
+        this.http.post<RespostaLogin>(`${API_URL}/auth/login`, { email, senha }),
+      );
+      this.gravarToken(resposta.access_token);
+      this._usuario.set(resposta.usuario);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  /** Recuperação simulada: nenhum e-mail é enviado (decisão desta etapa). */
-  async redefinirSenha(email: string, novaSenha: string): Promise<void> {
-    const emailLimpo = email.trim().toLowerCase();
-    const usuarios = this.lerUsuarios();
-    const registro = usuarios.find((u) => u.email === emailLimpo);
-    // Se não existir, silêncio: não revela quais e-mails estão cadastrados.
-    if (!registro) return;
-
-    const salt = this.gerarSalt();
-    registro.senhaSalt = this.paraHex(salt);
-    registro.senhaHash = await this.derivarHash(novaSenha, salt);
-    this.salvarUsuarios(usuarios);
-  }
-
-  logout(): void {
+  async logout(): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(`${API_URL}/auth/logout`, {}, { headers: this.headers() }),
+      );
+    } catch {
+      // token já expirado/inválido: encerra a sessão local mesmo assim
+    }
     this._usuario.set(null);
-    this.remover(CHAVE_SESSAO);
+    this.removerToken();
   }
 
-  private iniciarSessao(usuario: Usuario): void {
-    this._usuario.set(usuario);
-    this.gravar(
-      CHAVE_SESSAO,
-      JSON.stringify({ usuario, expiraEm: Date.now() + DURACAO_SESSAO_MS }),
-    );
+  async recuperarSenha(email: string): Promise<void> {
+    await firstValueFrom(this.http.post(`${API_URL}/auth/recuperar-senha`, { email }));
   }
 
-  private lerSessaoValida(): Usuario | null {
+  async getUsuarios(): Promise<Usuario[]> {
     try {
-      const raw = this.ler(CHAVE_SESSAO);
-      if (!raw) return null;
-      const { usuario, expiraEm } = JSON.parse(raw) as { usuario: Usuario; expiraEm: number };
-      if (usuario && Date.now() < expiraEm) return usuario;
-    } catch {
-      // sessão corrompida é tratada como inexistente
-    }
-    this.remover(CHAVE_SESSAO);
-    return null;
-  }
-
-  private lerUsuarios(): UsuarioRegistro[] {
-    try {
-      const raw = this.ler(CHAVE_USUARIOS);
-      return raw ? (JSON.parse(raw) as UsuarioRegistro[]) : [];
-    } catch {
-      return [];
+      return await firstValueFrom(
+        this.http.get<Usuario[]>(`${API_URL}/usuarios`, { headers: this.headers() }),
+      );
+    } catch (error) {
+      throw new Error(this.extrairErro(error).erro);
     }
   }
 
-  private salvarUsuarios(usuarios: UsuarioRegistro[]): void {
-    this.gravar(CHAVE_USUARIOS, JSON.stringify(usuarios));
-  }
-
-  private async garantirContaAdminDemo(): Promise<void> {
-    const usuarios = this.lerUsuarios();
-    const indiceExistente = usuarios.findIndex((usuario) => usuario.email === EMAIL_ADMIN_DEMO);
-    const existente = indiceExistente >= 0 ? usuarios[indiceExistente] : undefined;
-    if (existente?.senhaHash && existente.senhaSalt) return;
-
-    const salt = this.gerarSalt();
-    const { senha: _senhaLegada, ...dadosExistentes } = existente ?? {};
-    const contaDemo: UsuarioRegistro = {
-      ...dadosExistentes,
-      id: existente?.id ?? 'usr-admin-demo',
-      nome: existente?.nome ?? 'Administrador DevResumos',
-      email: EMAIL_ADMIN_DEMO,
-      perfil: 'admin',
-      criadoEm: existente?.criadoEm ?? new Date().toISOString(),
-      senhaSalt: this.paraHex(salt),
-      senhaHash: await this.derivarHash(SENHA_ADMIN_DEMO, salt),
+  async salvarUsuario(dados: Partial<Usuario> & { senha?: string }): Promise<Usuario> {
+    const corpo: Record<string, unknown> = {
+      nome: dados.nome,
+      email: dados.email,
+      perfil: dados.perfil,
     };
-    if (indiceExistente >= 0) {
-      usuarios[indiceExistente] = contaDemo;
-    } else {
-      usuarios.push(contaDemo);
-    }
-    this.salvarUsuarios(usuarios);
-  }
+    if (dados.senha) corpo['senha'] = dados.senha;
 
-  private gerarSalt(): Uint8Array<ArrayBuffer> {
-    return crypto.getRandomValues(new Uint8Array(16));
-  }
-
-  private async derivarHash(senha: string, salt: Uint8Array<ArrayBuffer>): Promise<string> {
-    const chave = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(senha),
-      'PBKDF2',
-      false,
-      ['deriveBits'],
-    );
-    const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', salt, iterations: ITERACOES_PBKDF2, hash: 'SHA-256' },
-      chave,
-      256,
-    );
-    return this.paraHex(new Uint8Array(bits));
-  }
-
-  private paraHex(bytes: Uint8Array): string {
-    return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  private deHex(hex: string): Uint8Array<ArrayBuffer> {
-    const bytes = new Uint8Array(hex.length / 2);
-    for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    return bytes;
-  }
-
-  private ler(chave: string): string | null {
     try {
-      return typeof localStorage === 'undefined' ? null : localStorage.getItem(chave);
+      const requisicao = dados.id
+        ? this.http.patch<Usuario>(`${API_URL}/usuarios/${dados.id}`, corpo, {
+            headers: this.headers(),
+          })
+        : this.http.post<Usuario>(`${API_URL}/usuarios`, corpo, {
+            headers: this.headers(),
+          });
+      const usuario = await firstValueFrom(requisicao);
+      if (this._usuario()?.id === usuario.id) this._usuario.set(usuario);
+      return usuario;
+    } catch (error) {
+      throw new Error(this.extrairErro(error).erro);
+    }
+  }
+
+  async excluirUsuario(id: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.delete(`${API_URL}/usuarios/${id}`, { headers: this.headers() }),
+      );
+    } catch (error) {
+      throw new Error(this.extrairErro(error).erro);
+    }
+  }
+
+  private async carregarPerfil(): Promise<void> {
+    try {
+      const usuario = await firstValueFrom(
+        this.http.get<Usuario>(`${API_URL}/auth/me`, { headers: this.headers() }),
+      );
+      this._usuario.set(usuario);
+    } catch {
+      this._usuario.set(null);
+      this.removerToken();
+    }
+  }
+
+  private headers(): HttpHeaders {
+    const token = this.lerToken();
+    return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
+  }
+
+  private extrairErro(error: unknown): {
+    erro: string;
+    campo?: 'nome' | 'email' | 'senha';
+  } {
+    const corpo = (error as { error?: { message?: string | string[]; campo?: string } })?.error;
+    const mensagem = corpo?.message;
+    return {
+      erro: Array.isArray(mensagem) ? mensagem.join(' ') : (mensagem ?? MENSAGEM_GENERICA),
+      campo: corpo?.campo as 'nome' | 'email' | 'senha' | undefined,
+    };
+  }
+
+  private lerToken(): string | null {
+    try {
+      return localStorage.getItem(CHAVE_TOKEN);
     } catch {
       return null;
     }
   }
 
-  private gravar(chave: string, valor: string): void {
+  private gravarToken(token: string): void {
     try {
-      localStorage?.setItem(chave, valor);
+      localStorage.setItem(CHAVE_TOKEN, token);
     } catch {
-      // storage indisponível (modo privado) — segue sem persistir
+      // storage indisponível: sessão fica só em memória
     }
   }
 
-  private remover(chave: string): void {
+  private removerToken(): void {
     try {
-      localStorage?.removeItem(chave);
+      localStorage.removeItem(CHAVE_TOKEN);
     } catch {
       // ignora
     }
