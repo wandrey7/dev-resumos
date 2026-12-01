@@ -58,8 +58,10 @@ describe('pesquisar (função pura)', () => {
   it('nome da tecnologia traz todos os assuntos e tópicos dela', () => {
     const res = pesquisar('Java', base);
     const java = res.grupos.find((g) => g.slug === 'java');
-    expect(java?.assuntos.map((a) => a.titulo)).toEqual(['ArrayList', 'Ordenação']);
-    expect(java?.assuntos[0].topicos).toHaveLength(3);
+    expect(java?.assuntos.map((a) => a.titulo)).toEqual([
+      'Classe e método principal', 'Variáveis e métodos', 'ArrayList', 'Ordenação',
+    ]);
+    expect(java?.assuntos.find((assunto) => assunto.slug === 'arraylist')?.topicos).toHaveLength(3);
   });
 
   it('título de exemplo traz o assunto pai só com os tópicos que batem', () => {

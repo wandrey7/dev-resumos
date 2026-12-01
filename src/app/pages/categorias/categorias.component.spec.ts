@@ -25,17 +25,18 @@ describe('CategoriasComponent', () => {
     const pagina = harness.routeNativeElement as HTMLElement;
     expect(pagina.querySelectorAll('.card-categoria')).toHaveLength(3);
     expect(pagina.textContent).toContain('Linguagens');
-    expect(pagina.textContent).toContain('3 tecnologias');
+    expect(pagina.textContent).toContain('11 tecnologias');
   });
 
-  it('abre uma categoria e lista tecnologias com links para pesquisa', async () => {
+  it('abre uma categoria e liga cada tecnologia ao seu guia, inclusive C', async () => {
     await harness.navigateByUrl('/categorias/linguagens', CategoriasComponent);
 
     const pagina = harness.routeNativeElement as HTMLElement;
-    const java = pagina.querySelector('a[href^="/pesquisa"]') as HTMLAnchorElement | null;
+    const java = pagina.querySelector('a[href="/tecnologia/java"]');
     expect(pagina.querySelector('h1')?.textContent).toContain('Linguagens');
     expect(pagina.textContent).toContain('Java');
-    expect(java?.getAttribute('href')).toContain('q=Java');
+    expect(java).not.toBeNull();
+    expect(pagina.querySelector('a[href="/tecnologia/c"]')).not.toBeNull();
   });
 
   it('informa quando o slug não corresponde a uma categoria', async () => {

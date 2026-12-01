@@ -24,6 +24,16 @@ primeiro login. Categorias, tecnologias e demais dados também são locais e nã
 são sincronizados entre dispositivos. Esse acesso é apenas para demonstração;
 não use essas credenciais nem a autenticação local para proteger dados reais.
 
+## Consulta de tecnologias
+
+Os cartões da página inicial abrem `/tecnologia/:slug`, com os resumos e
+exemplos cadastrados. Os resultados da pesquisa também podem abrir um assunto
+diretamente usando `/tecnologia/:slug#slug-do-assunto`.
+Os guias começam pela estrutura básica e incluem exemplos. Além dos conteúdos
+originais, estão disponíveis TypeScript, C, C++, C#, Go, PHP, Ruby e Kotlin.
+Os novos guias são adicionados uma vez aos dados locais existentes sem
+sobrescrever tecnologias ou assuntos personalizados.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

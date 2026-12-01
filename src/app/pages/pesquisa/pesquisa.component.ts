@@ -16,12 +16,6 @@ import { ResultadoPesquisa } from '../../core/models/models';
 import { MIN_CARACTERES_BUSCA, PesquisaService } from '../../core/services/pesquisa.service';
 import { DestacarTermoPipe } from '../../shared/pipes/destacar-termo.pipe';
 
-// Contrato com a Tela de tecnologia (outra tarefa): os links daqui apontam para
-// /tecnologia/:slug#<slug-do-assunto>. Para funcionar, a Tela de tecnologia precisa:
-//   1) ter um elemento com id igual ao slug de cada Conteudo;
-//   2) habilitar anchorScrolling no router (withInMemoryScrolling).
-// Até essa tela existir, os links da pesquisa caem em rota não encontrada.
-
 /** Tempo simulado de busca (os dados são locais). Também evita recalcular a cada tecla. */
 const ATRASO_BUSCA_MS = 200;
 

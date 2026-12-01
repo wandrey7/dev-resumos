@@ -66,20 +66,6 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
         </div>
       </section>
 
-      <section class="section-container">
-        <div class="section-header">
-          <div>
-            <h2 class="section-title">Adicionadas recentemente</h2>
-            <p class="section-subtitle">Confira as tecnologias incluídas recentemente.</p>
-          </div>
-        </div>
-        <div class="tech-grid">
-          @for (tecnologia of tecnologiasRecentes(); track tecnologia.id) {
-            <app-card-tecnologia [tecnologia]="tecnologia" />
-          }
-        </div>
-      </section>
-
       <section class="section-container section-categorias-preview">
         <div class="section-header">
           <div>
@@ -89,15 +75,37 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
           <a routerLink="/categorias" class="link-more">Todas as categorias →</a>
         </div>
         <div class="cat-grid">
-          @for (categoria of categorias(); track categoria.id) {
+          @for (grupo of categoriasComTecnologias(); track grupo.categoria.id) {
             <app-card-categoria
-              [categoria]="categoria"
-              [quantidadeTecnologias]="contarTecnologias(categoria.id)"
+              [categoria]="grupo.categoria"
+              [quantidadeTecnologias]="grupo.tecnologias.length"
             />
           }
         </div>
+        @for (grupo of categoriasComTecnologias(); track grupo.categoria.id) {
+          @if (grupo.tecnologias.length) {
+            <div class="tecnologias-categoria" [attr.data-categoria]="grupo.categoria.slug">
+              <h3 class="tecnologias-categoria-titulo">{{ grupo.categoria.nome }}</h3>
+              <div class="tech-grid">
+                @for (tecnologia of grupo.tecnologias; track tecnologia.id) {
+                  <app-card-tecnologia [tecnologia]="tecnologia" />
+                }
+              </div>
+            </div>
+          }
+        }
       </section>
     </div>
+  `,
+  styles: `
+    .tecnologias-categoria {
+      margin-top: 2rem;
+    }
+
+    .tecnologias-categoria-titulo {
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+    }
   `,
 })
 export class HomeComponent {
@@ -115,13 +123,12 @@ export class HomeComponent {
   readonly tecnologiasPopulares = computed(() =>
     this.tecnologias().filter((tecnologia) => tecnologia.popular),
   );
-  readonly tecnologiasRecentes = computed(() =>
-    this.tecnologias().filter((tecnologia) => tecnologia.recente),
+  readonly categoriasComTecnologias = computed(() =>
+    this.categorias().map((categoria) => ({
+      categoria,
+      tecnologias: this.tecnologias().filter((tecnologia) => tecnologia.categoriaId === categoria.id),
+    })),
   );
-
-  contarTecnologias(categoriaId: string): number {
-    return this.tecnologias().filter((tecnologia) => tecnologia.categoriaId === categoriaId).length;
-  }
 
   atualizarTermo(event: Event): void {
     if (event.target instanceof HTMLInputElement) {

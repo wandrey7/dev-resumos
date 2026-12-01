@@ -1,4 +1,4 @@
-import { Location } from '@angular/common';
+import { Location, ViewportScroller } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -18,12 +18,18 @@ export class App {
   private previousUrl: string | null = null;
 
   constructor() {
+    inject(ViewportScroller).setOffset(() => [
+      0,
+      (document.querySelector('.site-header')?.getBoundingClientRect().height ?? 0) + 16,
+    ]);
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
         this.hasInternalHistory = this.hasInternalHistory || this.previousUrl !== null;
         this.previousUrl = event.urlAfterRedirects;
-        window.scrollTo(0, 0);
+        if (!this.router.parseUrl(event.urlAfterRedirects).fragment) {
+          window.scrollTo(0, 0);
+        }
       });
   }
 
