@@ -31,8 +31,12 @@ npm run db:seed
 npm run start:dev
 ```
 
-Categorias, tecnologias e conteúdos ainda são armazenados localmente no
-navegador; apenas as contas de usuário são sincronizadas com o servidor.
+O CRUD administrativo de tecnologias, conteúdos e exemplos, a pesquisa e a
+página `/tecnologia/:slug` usam a API NestJS. As seções de tecnologias populares
+e recentes da home também usam a API; o agrupamento por categoria e a página de
+categorias ainda usam dados do navegador.
+Até o endpoint de categorias ficar disponível, os formulários de tecnologia
+usam o catálogo de categorias do seed, isolado em `CategoriasService`.
 
 ## Consulta de tecnologias
 

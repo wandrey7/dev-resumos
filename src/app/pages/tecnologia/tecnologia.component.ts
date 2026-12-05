@@ -1,8 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
-import { DadosService } from '../../core/services/dados.service';
+import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { TecnologiaDetalhada } from '../../core/models/models';
+import { TecnologiasService } from '../../core/services/tecnologias.service';
+
+type EstadoTecnologia =
+  | { tipo: 'carregando' }
+  | { tipo: 'carregado'; tecnologia: TecnologiaDetalhada }
+  | { tipo: 'nao-encontrada' }
+  | { tipo: 'erro' };
+
+const ESTADO_CARREGANDO: EstadoTecnologia = { tipo: 'carregando' };
 
 @Component({
   selector: 'app-tecnologia',
@@ -14,44 +24,71 @@ import { DadosService } from '../../core/services/dados.service';
         <div class="page-header-nav">
           <a routerLink="/categorias" class="back-link">Todas as categorias</a>
         </div>
-        <div class="category-hero-card">
-          @if (tecnologia.categoriaNome) {
-            <div class="category-meta-badge">{{ tecnologia.categoriaNome }}</div>
-          }
+
+        <header class="category-hero-card">
+          <div class="category-meta-badge">{{ tecnologia.categoria.nome }}</div>
           <h1 class="page-title">{{ tecnologia.nome }}</h1>
           @if (tecnologia.versao) {
-            <p class="page-desc">Versão: {{ tecnologia.versao }}</p>
+            <p class="page-version">Versão: {{ tecnologia.versao }}</p>
           }
-          <p class="page-desc">{{ tecnologia.resumo || tecnologia.descricao }}</p>
-        </div>
+          @if (tecnologia.resumo) {
+            <p class="page-summary">{{ tecnologia.resumo }}</p>
+          }
+          <p class="page-desc">{{ tecnologia.descricao }}</p>
+        </header>
 
-        <section class="section-container">
-          <h2 class="section-title">Resumos e sintaxes</h2>
-          @for (assunto of assuntos(); track assunto.conteudo.id) {
-            <article class="assunto" [id]="assunto.conteudo.slug">
-              <h3>{{ assunto.conteudo.titulo }}</h3>
-              <p>{{ assunto.conteudo.texto }}</p>
-              @for (exemplo of assunto.exemplos; track exemplo.id) {
-                <div class="exemplo">
-                  <h4>{{ exemplo.titulo }}</h4>
-                  @if (exemplo.explicacao) {
-                    <p>{{ exemplo.explicacao }}</p>
+        @if (tecnologia.conteudos.length) {
+          <div class="content-layout">
+            <nav class="content-menu" aria-label="Conteúdos da tecnologia">
+              <h2>Conteúdos</h2>
+              <ul>
+                @for (conteudo of tecnologia.conteudos; track conteudo.id) {
+                  <li>
+                    <a [href]="'#' + conteudo.slug">{{ conteudo.titulo }}</a>
+                  </li>
+                }
+              </ul>
+            </nav>
+
+            <section class="section-container" aria-labelledby="content-title">
+              <h2 id="content-title" class="section-title">Resumos e sintaxes</h2>
+              @for (conteudo of tecnologia.conteudos; track conteudo.id) {
+                <article class="assunto" [id]="conteudo.slug">
+                  <h3>{{ conteudo.titulo }}</h3>
+                  <p>{{ conteudo.texto }}</p>
+                  @for (exemplo of conteudo.exemplos; track exemplo.id) {
+                    <div class="exemplo">
+                      <h4>{{ exemplo.titulo }}</h4>
+                      @if (exemplo.explicacao) {
+                        <p>{{ exemplo.explicacao }}</p>
+                      }
+                      <pre><code>{{ exemplo.codigo }}</code></pre>
+                    </div>
                   }
-                  <pre><code>{{ exemplo.codigo }}</code></pre>
-                </div>
+                </article>
               }
-            </article>
-          } @empty {
-            <div class="empty-state-box">
-              <p class="empty-text">Ainda não há resumos cadastrados para esta tecnologia.</p>
-            </div>
-          }
-        </section>
-      } @else {
+            </section>
+          </div>
+        } @else {
+          <section class="section-container empty-state-box">
+            <p class="empty-text">Ainda não há resumos cadastrados para esta tecnologia.</p>
+          </section>
+        }
+      } @else if (carregando()) {
+        <div class="empty-state-box" role="status" aria-live="polite">
+          <p class="empty-text">Carregando tecnologia...</p>
+        </div>
+      } @else if (naoEncontrada()) {
         <div class="empty-state-box">
           <h1 class="empty-title">Tecnologia não encontrada</h1>
           <p class="empty-text">Confira o endereço ou explore as tecnologias por categoria.</p>
           <a routerLink="/categorias" class="btn-primary-sm">Ver categorias</a>
+        </div>
+      } @else {
+        <div class="empty-state-box" role="alert">
+          <h1 class="empty-title">Não foi possível carregar a tecnologia</h1>
+          <p class="empty-text">Verifique sua conexão e tente novamente mais tarde.</p>
+          <a routerLink="/categorias" class="btn-primary-sm">Voltar às categorias</a>
         </div>
       }
     </div>
@@ -84,11 +121,57 @@ import { DadosService } from '../../core/services/dados.service';
       margin: 0.25rem 0;
     }
 
-    .page-desc {
+    .page-version,
+    .page-desc,
+    .page-summary {
       color: var(--text-secondary);
     }
 
+    .page-summary {
+      font-weight: 600;
+    }
+
+    .content-layout {
+      display: grid;
+      grid-template-columns: minmax(12rem, 0.28fr) 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .content-menu {
+      position: sticky;
+      top: 1rem;
+      margin-top: 2rem;
+      padding: 1rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .content-menu h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1rem;
+    }
+
+    .content-menu ul {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .content-menu a {
+      color: var(--accent-primary);
+      text-decoration: none;
+    }
+
+    .content-menu a:hover {
+      text-decoration: underline;
+    }
+
     .section-container {
+      min-width: 0;
       padding: 2rem 0;
     }
 
@@ -98,6 +181,7 @@ import { DadosService } from '../../core/services/dados.service';
       background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
+      scroll-margin-top: 1rem;
     }
 
     .assunto p {
@@ -118,40 +202,50 @@ import { DadosService } from '../../core/services/dados.service';
       border-radius: var(--radius-sm);
       font-family: var(--font-mono);
     }
+
+    @media (max-width: 720px) {
+      .content-layout {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .content-menu {
+        position: static;
+      }
+    }
   `,
 })
 export class TecnologiaComponent {
-  private readonly dados = inject(DadosService);
   private readonly route = inject(ActivatedRoute);
+  private readonly tecnologiasService = inject(TecnologiasService);
 
-  private readonly slug = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('slug'))),
-    { initialValue: this.route.snapshot.paramMap.get('slug') },
+  private readonly estado = toSignal(
+    this.route.paramMap.pipe(
+      switchMap((params) => {
+        const slug = params.get('slug');
+        if (!slug) return of<EstadoTecnologia>({ tipo: 'nao-encontrada' });
+
+        return this.tecnologiasService.buscarPorSlug(slug).pipe(
+          map((tecnologia): EstadoTecnologia => ({ tipo: 'carregado', tecnologia })),
+          startWith(ESTADO_CARREGANDO),
+          catchError((error: unknown) =>
+            of<EstadoTecnologia>({
+              tipo:
+                error instanceof HttpErrorResponse && error.status === 404
+                  ? 'nao-encontrada'
+                  : 'erro',
+            }),
+          ),
+        );
+      }),
+    ),
+    { initialValue: ESTADO_CARREGANDO },
   );
-  private readonly tecnologias = toSignal(this.dados.tecnologias$, {
-    initialValue: this.dados.getTecnologias(),
-  });
-  private readonly conteudos = toSignal(this.dados.conteudos$, {
-    initialValue: this.dados.getConteudos(),
-  });
-  private readonly exemplos = toSignal(this.dados.exemplos$, {
-    initialValue: this.dados.getExemplos(),
-  });
 
   readonly tecnologia = computed(() => {
-    const slug = this.slug()?.toLowerCase();
-    return this.tecnologias().find((item) => item.slug.toLowerCase() === slug);
+    const estado = this.estado();
+    return estado.tipo === 'carregado' ? estado.tecnologia : null;
   });
-
-  readonly assuntos = computed(() => {
-    const tecnologia = this.tecnologia();
-    if (!tecnologia) return [];
-    return this.conteudos()
-      .filter((conteudo) => conteudo.tecnologiaId === tecnologia.id)
-      .sort((a, b) => a.ordem - b.ordem)
-      .map((conteudo) => ({
-        conteudo,
-        exemplos: this.exemplos().filter((exemplo) => exemplo.conteudoId === conteudo.id),
-      }));
-  });
+  readonly carregando = computed(() => this.estado().tipo === 'carregando');
+  readonly naoEncontrada = computed(() => this.estado().tipo === 'nao-encontrada');
 }

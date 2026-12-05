@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { ConteudosModule } from './conteudos/conteudos.module';
+import { ExemplosModule } from './exemplos/exemplos.module';
 import { HealthModule } from './health/health.module';
+import { PesquisaModule } from './pesquisa/pesquisa.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TecnologiasModule } from './tecnologias/tecnologias.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 
 @Module({
@@ -24,6 +28,10 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     HealthModule,
     AuthModule,
     UsuariosModule,
+    TecnologiasModule,
+    ConteudosModule,
+    ExemplosModule,
+    PesquisaModule,
   ],
 })
 export class AppModule {}

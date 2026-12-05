@@ -2,6 +2,9 @@ import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Usuario } from '../models/models';
+import { API_URL } from './api-url';
+
+export { API_URL } from './api-url';
 
 export interface ResultadoCadastro {
   ok: boolean;
@@ -14,7 +17,6 @@ interface RespostaLogin {
   usuario: Usuario;
 }
 
-export const API_URL = 'http://localhost:3333/api';
 const CHAVE_TOKEN = 'devresumos_token';
 const MENSAGEM_GENERICA = 'Não foi possível concluir a ação. Tente novamente.';
 
@@ -35,6 +37,10 @@ export class AuthService {
 
   get estaAutenticado(): boolean {
     return this._usuario() !== null;
+  }
+
+  get cabecalhosAutenticacao(): HttpHeaders {
+    return this.headers();
   }
 
   async cadastrar(nome: string, email: string, senha: string): Promise<ResultadoCadastro> {

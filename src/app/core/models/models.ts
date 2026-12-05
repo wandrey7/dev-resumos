@@ -29,6 +29,22 @@ export interface Tecnologia {
   versao?: string;
 }
 
+export interface DadosTecnologia {
+  nome: string;
+  descricao: string;
+  categoriaId: string;
+  slug?: string;
+  resumo?: string;
+  versao?: string;
+  icone?: string;
+  popular?: boolean;
+  recente?: boolean;
+}
+
+export interface TecnologiaComCategoria extends Tecnologia {
+  categoria: Categoria;
+}
+
 export interface Conteudo {
   id: string;
   tecnologiaId: string;
@@ -39,25 +55,53 @@ export interface Conteudo {
   ordem: number;
 }
 
+export interface DadosConteudo {
+  tecnologiaId: string;
+  titulo: string;
+  texto: string;
+  slug?: string;
+  ordem?: number;
+}
+
 export interface ExemploCodigo {
   id: string;
   conteudoId: string;
   titulo: string;
   linguagem: string;
   codigo: string;
-  explicacao?: string;
+  explicacao?: string | null;
+  ordem?: number;
+}
+
+export interface DadosExemploCodigo {
+  conteudoId: string;
+  titulo: string;
+  linguagem: string;
+  codigo: string;
+  explicacao?: string | null;
+  ordem?: number;
+}
+
+export interface ConteudoComExemplos extends Conteudo {
+  exemplos: ExemploCodigo[];
+}
+
+export interface TecnologiaDetalhada extends TecnologiaComCategoria {
+  conteudos: ConteudoComExemplos[];
 }
 
 /* ---- Resultado da pesquisa (árvore Tecnologia -> Assunto -> Tópico) ---- */
 
 /** Tópico = ExemploCodigo */
 export interface NoTopico {
+  tipo: 'exemplo';
   exemploId: string;
   titulo: string;
 }
 
 /** Assunto = Conteudo */
 export interface NoAssunto {
+  tipo: 'conteudo';
   conteudoId: string;
   titulo: string;
   slug: string;
@@ -65,6 +109,7 @@ export interface NoAssunto {
 }
 
 export interface NoTecnologia {
+  tipo: 'tecnologia';
   tecnologiaId: string;
   nome: string;
   slug: string;
