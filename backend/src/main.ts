@@ -17,7 +17,12 @@ async function bootstrap() {
     throw new Error(`PORT invalido: ${portRaw}`);
   }
 
-  await app.listen(port);
+  const host = process.env.HOST;
+  if (host) {
+    await app.listen(port, host);
+  } else {
+    await app.listen(port);
+  }
 }
 
 void bootstrap().catch((error) => {
