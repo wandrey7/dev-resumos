@@ -1,4 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import {
+  AfterViewChecked,
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -266,7 +273,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
 
         <!-- TABELA: TECNOLOGIAS -->
-        <div *ngIf="secaoAtiva === 'tecnologias'" class="admin-table-card">
+        <div *ngIf="secaoAtiva === 'tecnologias'" class="admin-table-card" role="region" tabindex="0" aria-label="Tabela administrativa; use as setas para navegar horizontalmente">
           <table class="admin-table">
             <thead>
               <tr>
@@ -310,7 +317,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
 
         <!-- TABELA: CATEGORIAS -->
-        <div *ngIf="secaoAtiva === 'categorias'" class="admin-table-card">
+        <div *ngIf="secaoAtiva === 'categorias'" class="admin-table-card" role="region" tabindex="0" aria-label="Tabela administrativa; use as setas para navegar horizontalmente">
           <table class="admin-table">
             <thead>
               <tr>
@@ -342,7 +349,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
 
         <!-- TABELA: CONTEÚDOS -->
-        <div *ngIf="secaoAtiva === 'conteudos'" class="admin-table-card">
+        <div *ngIf="secaoAtiva === 'conteudos'" class="admin-table-card" role="region" tabindex="0" aria-label="Tabela administrativa; use as setas para navegar horizontalmente">
           <table class="admin-table">
             <thead>
               <tr>
@@ -376,7 +383,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
 
         <!-- TABELA: EXEMPLOS DE CÓDIGO -->
-        <div *ngIf="secaoAtiva === 'exemplos'" class="admin-table-card">
+        <div *ngIf="secaoAtiva === 'exemplos'" class="admin-table-card" role="region" tabindex="0" aria-label="Tabela administrativa; use as setas para navegar horizontalmente">
           <table class="admin-table">
             <thead>
               <tr>
@@ -410,7 +417,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
 
         <!-- TABELA: USUÁRIOS -->
-        <div *ngIf="secaoAtiva === 'usuarios'" class="admin-table-card">
+        <div *ngIf="secaoAtiva === 'usuarios'" class="admin-table-card" role="region" tabindex="0" aria-label="Tabela administrativa; use as setas para navegar horizontalmente">
           <table class="admin-table">
             <thead>
               <tr>
@@ -451,10 +458,10 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
 
     <!-- MODAL REATIVO DE FORMULÁRIO -->
     <div *ngIf="modalAberto" class="admin-modal-backdrop" (click)="fecharModal()">
-      <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div #adminDialog class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title" tabindex="-1" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3 class="modal-title">{{ editandoId ? 'Editar' : 'Novo' }} {{ rotuloItemSingular }}</h3>
-          <button type="button" class="modal-close" (click)="fecharModal()">✕</button>
+          <h3 id="admin-modal-title" class="modal-title">{{ editandoId ? 'Editar' : 'Novo' }} {{ rotuloItemSingular }}</h3>
+          <button type="button" class="modal-close" aria-label="Fechar formulário" (click)="fecharModal()">✕</button>
         </div>
 
         <!-- FORMULÁRIO TECNOLOGIAS -->
@@ -627,10 +634,10 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
 
     <!-- MODAL DE CONFIRMAÇÃO DE EXCLUSÃO -->
     <div *ngIf="itemParaExcluir" class="admin-modal-backdrop" (click)="cancelarExclusao()">
-      <div class="admin-modal modal-danger" (click)="$event.stopPropagation()">
+      <div #deleteDialog class="admin-modal modal-danger" role="dialog" aria-modal="true" aria-labelledby="confirm-delete-title" tabindex="-1" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3 class="modal-title">Confirmar Exclusão</h3>
-          <button type="button" class="modal-close" (click)="cancelarExclusao()">✕</button>
+          <h3 id="confirm-delete-title" class="modal-title">Confirmar Exclusão</h3>
+          <button type="button" class="modal-close" aria-label="Fechar confirmação de exclusão" (click)="cancelarExclusao()">✕</button>
         </div>
         <div class="modal-body-confirm">
           <div class="danger-icon">⚠️</div>
@@ -648,7 +655,10 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
     </div>
   `
 })
-export class AdminComponent implements OnInit {
+export class AdminComponent implements AfterViewChecked, OnInit {
+  @ViewChild('adminDialog') private adminDialog?: ElementRef<HTMLDivElement>;
+  @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDivElement>;
+
   secaoAtiva: SecaoAdmin = 'inicio';
   readonly dataAtual = new Date();
   filtroTabela = '';
@@ -665,6 +675,8 @@ export class AdminComponent implements OnInit {
   modalAberto = false;
   editandoId: string | null = null;
   itemParaExcluir: { tipo: TipoItemAdmin; id: string; nome: string } | null = null;
+  private focoAntesDoModal: HTMLElement | null = null;
+  private focoDoModalPendente = false;
 
   // Formulários Reativos
   formTecnologia: FormGroup;
@@ -734,6 +746,56 @@ export class AdminComponent implements OnInit {
       }
       this.filtroTabela = '';
     });
+  }
+
+  ngAfterViewChecked(): void {
+    if (!this.focoDoModalPendente) return;
+    this.focoDoModalPendente = false;
+    const dialog = this.dialogoAtivo();
+    const primeiroCampo = dialog?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    );
+    const primeiroBotao = dialog?.querySelector<HTMLElement>(
+      '.modal-footer button:not([disabled]), .modal-close',
+    );
+    (primeiroCampo ?? primeiroBotao ?? dialog)?.focus();
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  tratarTecladoDoModal(event: KeyboardEvent): void {
+    const dialog = this.dialogoAtivo();
+    if (!dialog) return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (this.modalAberto) this.fecharModal();
+      else this.cancelarExclusao();
+      return;
+    }
+
+    if (event.key !== 'Tab') return;
+
+    const controles = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const primeiro = controles[0];
+    const ultimo = controles[controles.length - 1];
+
+    if (!primeiro || !ultimo) {
+      event.preventDefault();
+      dialog.focus();
+    } else if (!dialog.contains(document.activeElement)) {
+      event.preventDefault();
+      primeiro.focus();
+    } else if (event.shiftKey && document.activeElement === primeiro) {
+      event.preventDefault();
+      ultimo.focus();
+    } else if (!event.shiftKey && document.activeElement === ultimo) {
+      event.preventDefault();
+      primeiro.focus();
+    }
   }
 
   mudarSecao(secao: SecaoAdmin) {
@@ -881,6 +943,7 @@ export class AdminComponent implements OnInit {
 
   // Modais de Edição / Criação
   abrirModalCriacao() {
+    this.prepararAberturaDoModal();
     this.editandoId = null;
     this.modalAberto = true;
 
@@ -922,6 +985,7 @@ export class AdminComponent implements OnInit {
   }
 
   abrirModalEdicaoTecnologia(tec: Tecnologia) {
+    this.prepararAberturaDoModal();
     this.editandoId = tec.id;
     this.modalAberto = true;
     this.formTecnologia.patchValue({
@@ -934,6 +998,7 @@ export class AdminComponent implements OnInit {
   }
 
   abrirModalEdicaoCategoria(cat: Categoria) {
+    this.prepararAberturaDoModal();
     this.editandoId = cat.id;
     this.modalAberto = true;
     this.formCategoria.patchValue({
@@ -943,6 +1008,7 @@ export class AdminComponent implements OnInit {
   }
 
   abrirModalEdicaoConteudo(cnt: Conteudo) {
+    this.prepararAberturaDoModal();
     this.editandoId = cnt.id;
     this.modalAberto = true;
     this.formConteudo.patchValue({
@@ -954,6 +1020,7 @@ export class AdminComponent implements OnInit {
   }
 
   abrirModalEdicaoExemplo(ex: ExemploCodigo) {
+    this.prepararAberturaDoModal();
     this.editandoId = ex.id;
     this.modalAberto = true;
     this.formExemplo.patchValue({
@@ -966,6 +1033,7 @@ export class AdminComponent implements OnInit {
   }
 
   abrirModalEdicaoUsuario(usr: Usuario) {
+    this.prepararAberturaDoModal();
     this.editandoId = usr.id;
     this.modalAberto = true;
     this.formUsuario.get('senha')?.clearValidators();
@@ -981,6 +1049,7 @@ export class AdminComponent implements OnInit {
   fecharModal() {
     this.modalAberto = false;
     this.editandoId = null;
+    this.restaurarFoco();
   }
 
   exibirSucesso(msg: string) {
@@ -1140,11 +1209,18 @@ export class AdminComponent implements OnInit {
         return;
       }
     }
+    this.prepararAberturaDoModal();
     this.itemParaExcluir = { tipo, id, nome };
   }
 
-  cancelarExclusao() {
+  cancelarExclusao(focarTabela = false) {
     this.itemParaExcluir = null;
+    if (focarTabela) {
+      this.focoAntesDoModal = null;
+      document.querySelector<HTMLElement>('.admin-table-card')?.focus();
+      return;
+    }
+    this.restaurarFoco();
   }
 
   async executarExclusao(): Promise<void> {
@@ -1157,7 +1233,7 @@ export class AdminComponent implements OnInit {
       } else if (tipo === 'categoria') {
         if (!this.dadosService.excluirCategoria(id)) {
           this.exibirErro('Esta categoria ainda possui tecnologias. Remova ou realoque as tecnologias antes de excluí-la.');
-          this.itemParaExcluir = null;
+          this.cancelarExclusao();
           return;
         }
       } else if (tipo === 'conteudo') {
@@ -1170,11 +1246,36 @@ export class AdminComponent implements OnInit {
       }
 
       this.exibirSucesso(`"${nome}" foi excluído com sucesso!`);
-      this.itemParaExcluir = null;
+      this.cancelarExclusao(true);
     } catch (error) {
       this.exibirErro(this.mensagemDaFalha(error));
-      this.itemParaExcluir = null;
+      this.cancelarExclusao();
     }
+  }
+
+  private prepararAberturaDoModal(): void {
+    this.focoAntesDoModal = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    this.focoDoModalPendente = true;
+  }
+
+  private restaurarFoco(): void {
+    const elemento = this.focoAntesDoModal;
+    this.focoAntesDoModal = null;
+    if (elemento?.isConnected) {
+      elemento.focus();
+    } else {
+      document.querySelector<HTMLElement>('.admin-table-card')?.focus();
+    }
+  }
+
+  private dialogoAtivo(): HTMLDivElement | null {
+    return this.modalAberto
+      ? this.adminDialog?.nativeElement ?? null
+      : this.itemParaExcluir
+        ? this.deleteDialog?.nativeElement ?? null
+        : null;
   }
 }
 export default AdminComponent;
