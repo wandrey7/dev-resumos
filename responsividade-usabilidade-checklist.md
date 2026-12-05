@@ -40,6 +40,7 @@
 - Cadastro, login, autorização e painel de usuários foram testados com API e PostgreSQL reais. A tabela carregou automaticamente, sem interação com o filtro.
 - Após a correção, `npm.cmd test -- --watch=false` passou com 11 arquivos e 47 testes; `npm.cmd run build` passou.
 - Em cada um dos três navegadores, sete telas públicas e seis seções administrativas foram verificadas contra overflow em 320, 375, 767, 768, 1024 e 1440px. O menu móvel e o modal de usuários foram exercitados; o modal em 320×480.
+- O login administrativo também foi confirmado no Chrome nos endereços locais `localhost` e `127.0.0.1`; a API recusou uma origem não autorizada no teste de CORS.
 - Os testes verificaram dimensões e fluxos específicos, não uma auditoria completa de legibilidade, contraste ou acessibilidade em todas as telas.
 - A matriz integrada terminou com exit code 1: o fragmento `#arrays` não existe e o slug inexistente responde HTTP 200. Detalhes e demais pendências estão no relatório do item 11.
 
