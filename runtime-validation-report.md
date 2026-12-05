@@ -1,129 +1,102 @@
-# Relatório de testes — DevResumos
+# Relatório de testes — item 11
 
-**Gerado:** 2026-12-05T15:16:25-03:00
+**Data:** 05/12/2026
 
-**Projeto:** `C:\dev-resumos`
+**Projeto:** DevResumos — branch `feat/port-back-navigation`
 
-**Branch/commit:** `feat/port-back-navigation` / `9a9b5b4`
-
-**Escopo:** validação da interface Angular e tentativa de execução integrada com API NestJS e PostgreSQL.
+**Escopo:** verificação de front-end Angular, API NestJS e PostgreSQL local real.
 
 ## Resumo
 
-| Etapa | Status | Exit code | Evidência |
-|---|---:|---:|---|
-| Disponibilidade do front-end | ✅ PASS | n/a | `http://127.0.0.1:4200` abriu no Chromium; a porta já estava servida antes desta execução, então o processo preexistente foi preservado. |
-| Build do front-end | ✅ PASS | 0 | `npm.cmd run build`. |
-| Testes existentes do front-end | ✅ PASS | 0 | 9 arquivos e 43 testes aprovados com `npm.cmd test -- --watch=false`. |
-| Build da API | ✅ PASS | 0 | `npm.cmd run build --prefix backend`. |
-| Inicialização da API com PostgreSQL | ❌ FAIL | 1 | `npm.cmd run start:prod --prefix backend` carregou as rotas, mas Prisma falhou com `P1001`: PostgreSQL indisponível em `localhost:5433`; a API não abriu a porta 3333. |
-| Testes existentes da API | ❌ FAIL | 1 | Jest não encontrou testes: 15 arquivos verificados, 0 `*.spec.ts`. |
-| Verificações E2E no navegador | ⚠️ PARCIAL | n/a | Chromium/Playwright executou as jornadas de front-end abaixo; 11 verificações passaram e 2 falharam. |
-| Execução integral front + API + banco | ❌ NÃO VALIDADA | n/a | Docker, PostgreSQL local e `backend/.env` não estão disponíveis. |
+O cadastro, a autenticação e os usuários administrativos foram exercitados com
+API e banco reais. Categorias, tecnologias, conteúdos e exemplos ainda usam
+`localStorage`, sem endpoints de CRUD na API; os testes dessas áreas foram
+executados separadamente no navegador e não comprovam persistência no banco.
 
-**Resultado geral:** ❌ FAIL para a matriz de ponta a ponta. Os resultados marcados como bloqueados não significam necessariamente defeito funcional: não puderam ser confirmados sem API e banco ativos.
+**Resultado geral: ❌ incompleto.** Há falhas e requisitos bloqueados na matriz.
+Não houve deploy e a recuperação de senha ainda é simulada.
 
-## Ambiente e evidências
+| Execução | Resultado |
+|---|---|
+| Front-end, API e PostgreSQL local | ✅ Inicializados; API `/api/health` respondeu `ok`. |
+| Build do front-end | ✅ `npm.cmd run build` — exit code 0. |
+| Testes do front-end | ✅ `npm.cmd test -- --watch=false` — 47 testes, exit code 0. |
+| Build da API | ✅ `npm.cmd run build --prefix backend` — exit code 0. |
+| Matriz integrada e navegadores | ❌ 19 verificações passaram, 2 falharam; exit code 1. |
+| CRUDs locais | ❌ 9 verificações passaram, 1 falhou; exit code 1. |
 
-- **Node.js:** disponível, versão `v24.21.0`.
-- **Playwright/Chromium:** instalação de Chromium concluída com `npx.cmd --yes playwright install chromium`; os fluxos de navegador foram executados contra `http://127.0.0.1:4200`.
-- **Servidor front-end:** a aplicação já estava acessível na porta 4200 antes dos testes; não encerrei esse processo preexistente.
-- **Docker:** indisponível; `docker info` falhou porque o comando `docker` não está instalado/disponível.
-- **PostgreSQL local:** indisponível; `psql` não está no PATH, nenhum serviço PostgreSQL foi encontrado e as portas 5432/5433 estavam fechadas.
-- **Configuração:** `backend/.env` não existe. Para diagnosticar a inicialização, foram usadas variáveis temporárias apenas no processo; nenhum `.env` ou segredo foi criado no projeto. A API terminou a inicialização com erro Prisma `P1001`.
-- **Persistência do conteúdo:** o README informa que categorias, tecnologias e conteúdos permanecem no `localStorage`; os controladores atuais da API cobrem autenticação, saúde e usuários, não o CRUD de conteúdo.
-- **Estratégia de teste:** não há plano/estratégia de testes versionado; foi usada a matriz fornecida na solicitação.
+**Legenda:** ✅ aprovado no escopo descrito; ❌ falhou, está incompleto ou não
+pôde ser executado. Os motivos aparecem na própria célula.
 
-## Matriz de execução
-
-Legenda: ✅ passou no escopo descrito; ❌ falhou ou ficou bloqueado. A coluna “Resultado” informa qual dos dois casos se aplica.
-
-### Cadastro e login
+## Cadastro e login
 
 | Teste | Entrada | Resultado esperado | Resultado |
 |---|---|---|---|
-| Cadastro válido | Nome, e-mail e senha válidos enviados à API | HTTP 201 e senha persistida como hash | ❌ Bloqueado: API e banco indisponíveis; não foi possível verificar status nem hash. |
-| Cadastro com campos vazios | Formulário de cadastro vazio no navegador | Mensagens de obrigatoriedade, sem envio | ✅ Validado no front-end: nome, e-mail, senha e confirmação exibiram erros. |
-| Cadastro com e-mail inválido | `email-invalido` no formulário | Validação do e-mail | ✅ Validado no front-end: “Informe um endereço de e-mail válido.” |
-| Cadastro com e-mail duplicado | E-mail já existente enviado à API | HTTP 409 e mensagem adequada | ❌ Bloqueado: exige API e banco ativos. |
-| Cadastro com senha curta | Senha `123` no formulário | Rejeitar senha menor que 8 caracteres | ✅ Validado no front-end: “A senha deve ter no mínimo 8 caracteres.” |
-| Cadastro enviando `perfil: admin` | Corpo direto para `POST /api/auth/cadastro` com `perfil: admin` | Perfil ignorado; novo usuário permanece comum | ❌ Bloqueado: API e banco indisponíveis; teste direto não executado. |
-| Login com senha correta | Credenciais válidas | Login, token e perfil retornados | ❌ Bloqueado: não há banco nem usuário de teste. |
-| Login com senha incorreta | E-mail existente e senha incorreta | Resposta genérica, igual à de e-mail inexistente | ❌ Bloqueado: API e banco indisponíveis. |
-| Login com e-mail inexistente | E-mail sem cadastro | Mesma resposta genérica do login inválido | ❌ Bloqueado: API e banco indisponíveis. |
-| Token expirado | Token JWT expirado em rota protegida | HTTP 401 e sessão encerrada | ❌ Bloqueado: API e banco indisponíveis. |
-| Logout | Logout com token válido | Sessão/token encerrado | ❌ Bloqueado: API e banco indisponíveis. |
-| Recuperar senha | E-mail válido pela tela e API | Resposta genérica, sem revelar existência do e-mail | ❌ Bloqueado: API indisponível; não foi possível confirmar resposta da API. |
+| Cadastro válido | Formulário com nome, e-mail e senha válidos | HTTP 201 e senha hasheada no banco | ✅ HTTP 201, usuário persistido e hash bcrypt conferido no PostgreSQL. |
+| Campos vazios | Corpo vazio na API | Rejeitar dados | ✅ HTTP 400. |
+| E-mail inválido | E-mail sem formato válido na API | Rejeitar dados | ✅ HTTP 400. |
+| E-mail já cadastrado | Mesmo e-mail enviado novamente | Rejeitar duplicação | ✅ HTTP 409. |
+| Senha curta | Senha de 3 caracteres na API | Rejeitar dados | ✅ HTTP 400. |
+| Perfil admin no cadastro | `perfil: admin` enviado diretamente à API | Ignorar o campo | ✅ Usuário comum criado no PostgreSQL. |
+| Login correto | Credenciais válidas | Autenticar e retornar token | ✅ HTTP 201; login exercitado também pela interface. |
+| Login incorreto / e-mail inexistente | Senha incorreta e outro e-mail não cadastrado | Mensagem genérica igual | ✅ Ambos HTTP 401 e mesma mensagem. |
+| Token expirado | JWT expirado em `/auth/me` | Rejeitar sessão | ✅ HTTP 401. |
+| Logout | Sair pela interface e reutilizar token anterior | Encerrar a sessão | ❌ O navegador remove o token e bloqueia `/admin`, mas a API continua aceitando o token anterior até expirar. |
+| Recuperar senha | E-mail cadastrado e inexistente | Permitir recuperação sem revelar cadastro | ❌ Mensagem genérica igual foi confirmada; envio de e-mail e redefinição real não estão implementados. |
 
-### Autorização
-
-| Teste | Entrada | Resultado esperado | Resultado |
-|---|---|---|---|
-| `/admin` sem login | Navegação anônima para `/admin` | Redirecionar para login | ✅ Validado no navegador: redirecionou para `/login?redirectUrl=%2Fadmin`. |
-| `/admin` com usuário comum | Login de usuário comum e abertura de `/admin` | Redirecionar/bloquear acesso | ❌ Bloqueado: não foi possível autenticar usuário sem API/banco. |
-| API administrativa sem token | `GET /api/usuarios` sem `Authorization` | HTTP 401 | ❌ Bloqueado: a API não iniciou porque o PostgreSQL está indisponível. |
-| API administrativa com token comum | `GET /api/usuarios` com token de usuário comum | HTTP 403 | ❌ Bloqueado: exige API, banco e usuário comum autenticado. |
-
-### CRUD
+## Autorização
 
 | Teste | Entrada | Resultado esperado | Resultado |
 |---|---|---|---|
-| Categoria: criar, editar e excluir | Operações CRUD autenticadas | Dados persistidos no banco | ❌ Bloqueado: CRUD de categorias ainda não possui endpoint na API; o front usa armazenamento local. |
-| Categoria: nome vazio/duplicado | Envio de valores inválidos/duplicados | Rejeitar com validação/409 | ❌ Bloqueado: não há endpoint de categorias no servidor. |
-| Categoria vinculada a tecnologia | Excluir categoria com tecnologia associada | Exclusão bloqueada | ❌ Bloqueado: não há endpoint de categorias no servidor. |
-| Tecnologia: CRUD e exclusão com conteúdos | Criar, editar e excluir tecnologia com conteúdo associado | CRUD persistente e cascata prevista | ❌ Bloqueado: não há endpoint de tecnologias na API; o comportamento persistente no PostgreSQL não foi executado. |
-| Conteúdo e exemplo: CRUD | Criar, editar, ler e excluir conteúdo/exemplo | Operações persistidas no banco | ❌ Bloqueado: não há endpoints de conteúdo/exemplo na API. |
-| Conteúdo/exemplo com FK inexistente | Enviar IDs de tecnologia/conteúdo inexistentes | Rejeitar a referência inválida | ❌ Bloqueado: API de conteúdo/exemplo não está implementada/exposta. |
-| Excluir ID inexistente | `DELETE` com ID não cadastrado | HTTP 404 | ❌ Bloqueado: API indisponível; rotas de CRUD de conteúdo também não existem. |
-| Usuários admin: alterar perfil e excluir | Operações autenticadas de administração | Atualizar/excluir usuário persistido | ❌ Bloqueado: API e banco indisponíveis. |
-| Bloquear exclusão do único admin e do próprio usuário | Excluir o próprio ID ou o último administrador | Rejeitar a operação | ❌ Bloqueado: API e banco indisponíveis. |
+| Painel sem login | Navegar para `/admin` | Redirecionar para login | ✅ Redirecionado. |
+| Painel com usuário comum | Login comum e `/admin` | Bloquear acesso | ✅ Redirecionado para a home. |
+| API administrativa sem token | `GET /api/usuarios` | HTTP 401 | ✅ HTTP 401. |
+| API administrativa com usuário comum | Token comum em `GET /api/usuarios` | HTTP 403 | ✅ HTTP 403. |
 
-### Pesquisa e telas
+## CRUD
 
 | Teste | Entrada | Resultado esperado | Resultado |
 |---|---|---|---|
-| Pesquisa sem acento | `Ordenacao` | Encontrar “Ordenação” | ✅ Validado no navegador: resultados de Java e Python apareceram. |
-| Pesquisa com acento | `Ordenação` | Encontrar os mesmos resultados | ✅ Validado no navegador: os mesmos 4 itens apareceram. |
-| Pesquisa sem resultado | `zzqxNoResult` | Mensagem de nenhum resultado | ✅ Validado no navegador. |
-| Deep link pedido | `/tecnologia/java#arrays` | Rolar até a seção “arrays” | ❌ Falhou: não existe elemento com `id="arrays"` na página. A seção Java disponível é `#arraylist`; esse fragmento foi carregado e posicionado. |
-| Slug de tecnologia inexistente | `/tecnologia/slug-que-nao-existe` | Mostrar tela de tecnologia não encontrada | ✅ Validado no navegador: a tela “Tecnologia não encontrada” apareceu. O status HTTP 404 não foi verificado. |
-| API fora do ar | Enviar login enquanto `localhost:3333` recusa conexão | Erro claro de indisponibilidade da API | ❌ Falhou: o front mostrou “E-mail ou senha inválidos”, que atribui o problema às credenciais e não informa que a API está indisponível. |
-| Texto `<script>` | Buscar `<script>alert(1)</script>` | Renderizar como texto, sem executar script | ✅ Validado no front: a entrada apareceu como texto e não gerou elemento `<script>` no resultado. Não é teste de API/banco. |
-| Texto SQL | Buscar `' OR 1=1 --` | Tratar como texto, sem ampliar resultados | ✅ Validado no front: a entrada apareceu como texto e nenhum resultado foi retornado. Não é teste de SQL contra a API/banco. |
+| Categoria: criar, editar e excluir | Operações na interface | CRUD persistido no banco | ❌ Criação, edição e exclusão passaram apenas no `localStorage`; não há endpoint integrado. |
+| Categoria vazia | Nome vazio | Rejeitar | ✅ Validação da interface exibiu erro. |
+| Categoria duplicada | Nome já existente | Rejeitar | ❌ Interface aceitou a duplicata. |
+| Categoria com tecnologia | Excluir categoria vinculada | Bloquear | ❌ Bloqueio confirmado apenas no navegador; falta validação pela API/banco. |
+| Tecnologia: CRUD e cascata | Criar e editar tecnologia; excluir com conteúdo e exemplo | CRUD e cascata no banco | ❌ Criação, edição e cascata passaram apenas no `localStorage`; não há endpoint integrado. |
+| Conteúdo e exemplo: CRUD | Criar, editar e excluir na interface | Persistir no banco | ❌ Operações passaram apenas no `localStorage`; não há endpoints integrados. |
+| Chave estrangeira inexistente | ID de tecnologia ou conteúdo inexistente | Rejeitar referência | ❌ Bloqueado: não há endpoints para testar o contrato no banco. |
+| Excluir ID inexistente | `DELETE /api/usuarios/:id` inexistente | HTTP 404 | ✅ HTTP 404 para usuários; demais CRUDs da API ausentes. |
+| Usuários: alterar perfil e excluir | Administrador atualiza e exclui usuário de teste | Persistir alterações | ✅ Alteração e exclusão confirmadas no PostgreSQL. |
+| Excluir próprio usuário | Administrador exclui o próprio ID | Bloquear | ✅ API respondeu HTTP 400. |
+| Excluir único admin | Exclusão do último administrador | Bloquear | ❌ Não comprovado isoladamente pela API: o único admin é também o usuário conectado. A remoção de seu perfil foi bloqueada com HTTP 400. |
 
-### Fechamento
+## Pesquisa e telas
 
 | Teste | Entrada | Resultado esperado | Resultado |
 |---|---|---|---|
-| Ensaio completo da demo | Cadastro → login → administração → CRUD → pesquisa | Fluxo completo com dados persistidos | ❌ Bloqueado: API e banco não iniciam neste ambiente. |
-| Deploy com banco e instruções no README | Deploy acessível com banco ativo | Aplicação implantada e instruções de deploy reproduzíveis | ❌ Não executado: não há ambiente/credenciais de deploy. O README contém instruções locais de desenvolvimento, não evidência de deploy. |
+| Pesquisa com e sem acento | `Ordenação` e `Ordenacao` | Mesmos resultados | ✅ Mesma contagem e resultados exibidos. |
+| Pesquisa sem resultado | Termo inexistente | Mensagem compreensível | ✅ Estado “Nenhum resultado”. |
+| Fragmento Java | `/tecnologia/java#arrays` | Rolar até a seção | ❌ Não existe elemento com ID `arrays`; o conteúdo atual usa `arraylist`. |
+| Slug inexistente | Tecnologia inexistente | Mostrar 404 | ❌ A tela mostra “Tecnologia não encontrada”, mas a resposta HTTP foi 200. |
+| API fora do ar | Falha de rede simulada no login | Erro compreensível | ✅ Mensagem de serviço temporariamente indisponível. |
+| Texto script e SQL | Nome contendo `<script>` e `' OR 1=1 --` | Tratar como texto | ✅ Texto persistido literalmente no banco e exibido na tabela; nenhum script executado. Não é uma auditoria de segurança completa. |
 
-## Veredicto técnico
+## Fechamento
 
-```text
-environment:
-  docker: UNAVAILABLE — comando docker não reconhecido
-  node: AVAILABLE — v24.21.0
-  playwright: AVAILABLE — Chromium instalado e usado
-  postgres: UNAVAILABLE — sem serviço, psql, .env ou portas 5432/5433 abertas
-  infra-tier: PRIMARY(Docker/PostgreSQL) indisponível; não houve fallback, pois o schema e a configuração do projeto são PostgreSQL
-  browser-tier: PRIMARY(Playwright) — verificações de navegador executadas
-startup:
-  frontend: PASS — exit_code: n/a; http://127.0.0.1:4200 respondeu e o navegador carregou a aplicação; servidor já estava ativo
-  api: FAIL — exit_code: 1; npm.cmd run start:prod --prefix backend; Prisma P1001 em localhost:5433
-integration: FAIL — exit_code: 1; backend Jest: 0 testes encontrados; build do backend: exit_code 0
-e2e: PARTIAL — 11 verificações passaram, 2 falharam; navegação, pesquisa, validação de formulário, proteção de rota e texto de entrada; API/DB não exercitados
-overall: FAIL — testes com banco real e operações de API não foram executados; há dois comportamentos de front-end que precisam de correção
-```
+| Teste | Entrada | Resultado esperado | Resultado |
+|---|---|---|---|
+| Ensaio completo da demo | Cadastro → login → administração → CRUD → pesquisa | Fluxo completo com persistência no banco | ❌ Fluxos de autenticação e usuários foram exercitados, mas os demais CRUDs ainda não estão integrados à API/banco. |
+| Deploy e README | Aplicação publicada e banco disponível | Deploy funcional e instruções | ❌ Não executado: ambiente de deploy não foi fornecido. O README contém instruções locais. |
 
-## Pendências para concluir a matriz
+## Ambiente e limites
 
-1. Instalar/iniciar Docker ou disponibilizar PostgreSQL local em `localhost:5433`.
-2. Criar `backend/.env` a partir de `backend/.env.example`, com credenciais locais válidas, executar migrações e seed.
-3. Implementar/expor na API os CRUDs de categorias, tecnologias, conteúdos e exemplos antes de validar seus contratos de banco.
-4. Ajustar o erro exibido pelo front quando a API está fora do ar.
-5. Confirmar se o fragmento correto para Java deve ser `#arrays` ou `#arraylist` e alinhar o conteúdo/ID.
-6. Adicionar testes automatizados para o backend; o comando Jest atual não encontra arquivos de teste.
-7. Fornecer um ambiente de deploy e validar as instruções de publicação.
-
-Nenhum código de produção foi alterado durante esta execução. O `package-lock.json` local que já estava modificado foi preservado.
+- Node.js `v24.21.0`; Docker não disponível. PostgreSQL 16 local isolado, com
+  migração e seed aplicados, foi usado como banco real.
+- Playwright executou Chrome, Edge e Firefox headless. As verificações de
+  responsividade estão detalhadas no checklist do item 12.
+- Testes criaram usuários com identificadores únicos e os removeram ao final.
+  Os CRUDs locais usaram um contexto de navegador isolado.
+- A indisponibilidade da API foi simulada por falha de rede; o serviço real não
+  foi interrompido. O cenário de banco fora do ar não foi executado.
+- Os testes não cobrem todos os cenários de segurança, acessibilidade ou deploy.
+  As suítes de matriz e de CRUD local terminaram com exit code 1 pelas falhas
+  indicadas acima; não se trata de aprovação integral.

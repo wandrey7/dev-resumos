@@ -4,7 +4,7 @@
 
 **Projeto:** DevResumos
 
-**Resultado:** interface implementada e validada no Chromium integrado; cobertura de navegadores e integração real com API permanecem limitadas pelo ambiente.
+**Resultado:** verificações responsivas executadas em Chrome, Edge e Firefox; integração real validada para autenticação e usuários. A reavaliação dos demais CRUDs depende da integração com a API.
 
 ## Checklist
 
@@ -20,9 +20,9 @@
 | Mensagens de erro compreensíveis | ✅ | Falha de rede no login mostra mensagem de indisponibilidade, não erro de credenciais. |
 | Painel admin: tabelas | ✅ | Tabelas rolam horizontalmente dentro de uma região focável e identificada por leitor de tela; a página não ganha overflow. |
 | Painel admin: modais | ✅ | Em 320×480, formulário rola internamente com ações visíveis; foco inicial, retorno do foco, Escape e contenção por Tab/Shift+Tab conferidos. |
-| Chrome / Chromium | ✅ | Execução funcional no Chromium integrado com Playwright. |
-| Edge | ⚠️ | Executável localizado, mas não testado separadamente; o navegador integrado não permite selecionar Edge. |
-| Firefox | ⚠️ | Não encontrado nas localizações verificadas; sem execução no Firefox. |
+| Chrome | ✅ | Chrome instalado executado com Playwright, com API e PostgreSQL locais reais. |
+| Edge | ✅ | Edge instalado executado com Playwright, com API e PostgreSQL locais reais. |
+| Firefox | ✅ | Firefox executado com Playwright, com API e PostgreSQL locais reais. |
 
 ## Evidências de execução
 
@@ -35,8 +35,15 @@
 - **Build:** `npm.cmd run build` — sucesso.
 - **Testes:** `npm.cmd test -- --watch=false` — 10 arquivos, 45 testes aprovados.
 
+### Reavaliação com API e banco
+
+- Cadastro, login, autorização e painel de usuários foram testados com API e PostgreSQL reais. A tabela carregou automaticamente, sem interação com o filtro.
+- Após a correção, `npm.cmd test -- --watch=false` passou com 11 arquivos e 47 testes; `npm.cmd run build` passou.
+- Em cada um dos três navegadores, sete telas públicas e seis seções administrativas foram verificadas contra overflow em 320, 375, 767, 768, 1024 e 1440px. O menu móvel e o modal de usuários foram exercitados; o modal em 320×480.
+- Os testes verificaram dimensões e fluxos específicos, não uma auditoria completa de legibilidade, contraste ou acessibilidade em todas as telas.
+- A matriz integrada terminou com exit code 1: o fragmento `#arrays` não existe e o slug inexistente responde HTTP 200. Detalhes e demais pendências estão no relatório do item 11.
+
 ## Limitações e reavaliação
 
-- O PostgreSQL/API não estavam disponíveis no ambiente, conforme o bloqueio `P1001` registrado no relatório de execução anterior. A responsividade do painel foi validada com respostas simuladas; integração real com API e banco não foi revalidada.
-- Chrome/Chromium foi o único navegador executado. Repetir a matriz em Edge e Firefox antes de declarar cobertura multiplataforma completa.
-- Reavaliar as telas administrativas após a integração real com a API, como solicitado.
+- A integração de categorias, tecnologias, conteúdos e exemplos com a API ainda não foi implementada; esses dados permanecem no navegador. Reavaliar suas telas após a integração.
+- A cobertura executada em cada navegador não substitui uma revisão visual e de acessibilidade completa de todas as telas.
