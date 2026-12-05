@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DadosService } from '../../core/services/dados.service';
 import { AuthService } from '../../core/services/auth.service';
+import { CategoriasService } from '../../core/services/categorias.service';
+import { textoObrigatorioValidator } from '../../core/validators';
 import { Categoria, Tecnologia, Conteudo, ExemploCodigo, Usuario } from '../../core/models/models';
 
 type SecaoAdmin = 'inicio' | 'usuarios' | 'tecnologias' | 'categorias' | 'conteudos' | 'exemplos';
@@ -227,7 +229,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
             </section>
           </div>
           <p class="admin-dashboard-local-note">
-            As contas de usuário são sincronizadas com o servidor. Categorias, tecnologias e conteúdos permanecem locais nesta etapa.
+            As contas de usuário e as categorias são sincronizadas com o servidor. Tecnologias e conteúdos permanecem locais nesta etapa.
           </p>
         </section>
 
@@ -321,6 +323,15 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
               </tr>
             </thead>
             <tbody>
+              <tr *ngIf="estadoTabelaCategorias === 'carregando'">
+                <td colspan="4" class="text-center-empty" role="status">Carregando categorias...</td>
+              </tr>
+              <tr *ngIf="estadoTabelaCategorias === 'erro'">
+                <td colspan="4" class="text-center-empty" role="alert">
+                  {{ categoriasService.erro() }}
+                  <button type="button" class="btn-action edit" (click)="recarregarCategorias()">Tentar novamente</button>
+                </td>
+              </tr>
               <tr *ngFor="let cat of categoriasFiltradas">
                 <td class="font-semibold">{{ cat.nome }}</td>
                 <td class="code-font">{{ cat.slug }}</td>
@@ -334,8 +345,11 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
                   </button>
                 </td>
               </tr>
-              <tr *ngIf="categoriasFiltradas.length === 0">
-                <td colspan="4" class="text-center-empty">Nenhuma categoria encontrada.</td>
+              <tr *ngIf="estadoTabelaCategorias === 'vazio'">
+                <td colspan="4" class="text-center-empty">Nenhuma categoria cadastrada ainda. Use "Nova Categoria" para criar a primeira.</td>
+              </tr>
+              <tr *ngIf="estadoTabelaCategorias === 'filtro-vazio'">
+                <td colspan="4" class="text-center-empty">Nenhuma categoria encontrada para o filtro informado.</td>
               </tr>
             </tbody>
           </table>
@@ -500,17 +514,24 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
           <div class="form-group">
             <label class="form-label" for="cat-nome">Nome da Categoria *</label>
             <input id="cat-nome" type="text" formControlName="nome" class="form-input" placeholder="Ex: DevOps & Cloud" />
-            <div *ngIf="isFormInvalido(formCategoria, 'nome')" class="field-error-text">O nome da categoria é obrigatório.</div>
+            <div *ngIf="isFormInvalido(formCategoria, 'nome')" class="field-error-text">
+              {{ formCategoria.get('nome')?.hasError('maxlength') ? 'O nome deve ter no máximo 80 caracteres.' : 'O nome da categoria é obrigatório.' }}
+            </div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="cat-descricao">Descrição</label>
             <textarea id="cat-descricao" formControlName="descricao" class="form-textarea" rows="3" placeholder="Descrição dos tópicos abordados"></textarea>
+            <div *ngIf="isFormInvalido(formCategoria, 'descricao')" class="field-error-text">A descrição deve ter no máximo 500 caracteres.</div>
           </div>
 
+          <div *ngIf="erroFormCategoria" class="form-alert-error" role="alert">{{ erroFormCategoria }}</div>
+
           <div class="modal-footer">
-            <button type="button" class="btn-ghost-sm" (click)="fecharModal()">Cancelar</button>
-            <button type="submit" class="btn-primary">Salvar Categoria</button>
+            <button type="button" class="btn-ghost-sm" (click)="fecharModal()" [disabled]="salvandoCategoria">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="salvandoCategoria">
+              {{ salvandoCategoria ? 'Salvando...' : 'Salvar Categoria' }}
+            </button>
           </div>
         </form>
 
@@ -642,7 +663,7 @@ type TipoItemAdmin = 'tecnologia' | 'categoria' | 'conteudo' | 'exemplo' | 'usua
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-ghost-sm" (click)="cancelarExclusao()">Cancelar</button>
-          <button type="button" class="btn-danger" (click)="executarExclusao()" [disabled]="exclusaoBloqueada">Confirmar Exclusão</button>
+          <button type="button" class="btn-danger" (click)="executarExclusao()" [disabled]="exclusaoBloqueada || excluindo">{{ excluindo ? 'Excluindo...' : 'Confirmar Exclusão' }}</button>
         </div>
       </div>
     </div>
@@ -665,6 +686,9 @@ export class AdminComponent implements OnInit {
   modalAberto = false;
   editandoId: string | null = null;
   itemParaExcluir: { tipo: TipoItemAdmin; id: string; nome: string } | null = null;
+  salvandoCategoria = false;
+  erroFormCategoria = '';
+  excluindo = false;
 
   // Formulários Reativos
   formTecnologia: FormGroup;
@@ -676,9 +700,11 @@ export class AdminComponent implements OnInit {
   constructor(
     private dadosService: DadosService,
     public authService: AuthService,
+    public categoriasService: CategoriasService,
     private fb: FormBuilder,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
   ) {
     this.formTecnologia = this.fb.group({
       nome: ['', [Validators.required]],
@@ -689,8 +715,8 @@ export class AdminComponent implements OnInit {
     });
 
     this.formCategoria = this.fb.group({
-      nome: ['', [Validators.required]],
-      descricao: ['']
+      nome: ['', [textoObrigatorioValidator, Validators.maxLength(80)]],
+      descricao: ['', [Validators.maxLength(500)]]
     });
 
     this.formConteudo = this.fb.group({
@@ -718,7 +744,11 @@ export class AdminComponent implements OnInit {
 
   ngOnInit() {
     this.dadosService.tecnologias$.subscribe(list => (this.tecnologias = list));
-    this.dadosService.categorias$.subscribe(list => (this.categorias = list));
+    this.dadosService.categorias$.subscribe(list => {
+      this.categorias = list;
+      this.cdr.markForCheck();
+    });
+    void this.categoriasService.carregar();
     this.dadosService.conteudos$.subscribe(list => (this.conteudos = list));
     this.dadosService.exemplos$.subscribe(list => (this.exemplos = list));
     void this.carregarUsuarios();
@@ -812,6 +842,19 @@ export class AdminComponent implements OnInit {
     );
   }
 
+  get estadoTabelaCategorias(): 'carregando' | 'erro' | 'vazio' | 'filtro-vazio' | 'ok' {
+    if (this.categorias.length === 0) {
+      if (this.categoriasService.carregando()) return 'carregando';
+      if (this.categoriasService.erro()) return 'erro';
+      return 'vazio';
+    }
+    return this.categoriasFiltradas.length === 0 ? 'filtro-vazio' : 'ok';
+  }
+
+  recarregarCategorias(): void {
+    void this.categoriasService.carregar();
+  }
+
   get categoriasFiltradas(): Categoria[] {
     const termo = this.filtroTabela.trim().toLowerCase();
     if (!termo) return this.categorias;
@@ -893,6 +936,7 @@ export class AdminComponent implements OnInit {
         recente: true
       });
     } else if (this.secaoAtiva === 'categorias') {
+      this.erroFormCategoria = '';
       this.formCategoria.reset({ nome: '', descricao: '' });
     } else if (this.secaoAtiva === 'conteudos') {
       this.formConteudo.reset({
@@ -936,6 +980,7 @@ export class AdminComponent implements OnInit {
   abrirModalEdicaoCategoria(cat: Categoria) {
     this.editandoId = cat.id;
     this.modalAberto = true;
+    this.erroFormCategoria = '';
     this.formCategoria.patchValue({
       nome: cat.nome,
       descricao: cat.descricao
@@ -981,6 +1026,7 @@ export class AdminComponent implements OnInit {
   fecharModal() {
     this.modalAberto = false;
     this.editandoId = null;
+    this.erroFormCategoria = '';
   }
 
   exibirSucesso(msg: string) {
@@ -988,6 +1034,7 @@ export class AdminComponent implements OnInit {
     this.mensagemSucesso = msg;
     setTimeout(() => {
       this.mensagemSucesso = '';
+      this.cdr.markForCheck();
     }, 3500);
   }
 
@@ -1004,7 +1051,7 @@ export class AdminComponent implements OnInit {
     if (!this.itemParaExcluir) return '';
     const { tipo, id } = this.itemParaExcluir;
     if (tipo === 'categoria') {
-      const quantidade = this.tecnologias.filter(tecnologia => tecnologia.categoriaId === id).length;
+      const quantidade = this.tecnologiasDaCategoria(id).length;
       return quantidade
         ? `Esta categoria possui ${quantidade} tecnologia(s) e não pode ser excluída enquanto houver vínculos.`
         : 'A categoria não possui tecnologias associadas.';
@@ -1024,7 +1071,15 @@ export class AdminComponent implements OnInit {
 
   get exclusaoBloqueada(): boolean {
     return this.itemParaExcluir?.tipo === 'categoria' &&
-      this.tecnologias.some(tecnologia => tecnologia.categoriaId === this.itemParaExcluir?.id);
+      this.tecnologiasDaCategoria(this.itemParaExcluir.id).length > 0;
+  }
+
+  /** Tecnologias locais vinculadas; o servidor ainda valida as vinculadas no banco. */
+  private tecnologiasDaCategoria(categoriaId: string): Tecnologia[] {
+    const categoria = this.categorias.find(item => item.id === categoriaId);
+    return categoria
+      ? this.tecnologias.filter(tecnologia => this.dadosService.tecnologiaPertenceACategoria(tecnologia, categoria))
+      : [];
   }
 
   // Ações de Salvar
@@ -1045,20 +1100,34 @@ export class AdminComponent implements OnInit {
     }
   }
 
-  salvarCategoria() {
+  async salvarCategoria(): Promise<void> {
+    if (this.salvandoCategoria) return;
     if (this.formCategoria.invalid) {
       this.formCategoria.markAllAsTouched();
       return;
     }
-    const val = this.formCategoria.value;
+    const { nome, descricao } = this.formCategoria.value as { nome: string; descricao: string | null };
+    const dados = { nome: nome.trim(), descricao: (descricao ?? '').trim() };
+    const editandoId = this.editandoId;
+
+    this.salvandoCategoria = true;
+    this.erroFormCategoria = '';
     try {
-      this.dadosService.salvarCategoria({ id: this.editandoId || undefined, ...val });
+      if (editandoId) {
+        await this.categoriasService.atualizar(editandoId, dados);
+      } else {
+        await this.categoriasService.criar(dados);
+      }
       this.exibirSucesso(
-        this.editandoId ? `Categoria "${val.nome}" atualizada com sucesso!` : `Categoria "${val.nome}" adicionada com sucesso!`
+        editandoId ? `Categoria "${dados.nome}" atualizada com sucesso!` : `Categoria "${dados.nome}" adicionada com sucesso!`
       );
       this.fecharModal();
     } catch (error) {
-      this.exibirErro(this.mensagemDaFalha(error));
+      // Mantém o modal aberto para o administrador corrigir (ex.: nome duplicado).
+      this.erroFormCategoria = this.mensagemDaFalha(error);
+    } finally {
+      this.salvandoCategoria = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -1148,18 +1217,15 @@ export class AdminComponent implements OnInit {
   }
 
   async executarExclusao(): Promise<void> {
-    if (!this.itemParaExcluir) return;
+    if (!this.itemParaExcluir || this.excluindo) return;
     const { tipo, id, nome } = this.itemParaExcluir;
 
+    this.excluindo = true;
     try {
       if (tipo === 'tecnologia') {
         this.dadosService.excluirTecnologia(id);
       } else if (tipo === 'categoria') {
-        if (!this.dadosService.excluirCategoria(id)) {
-          this.exibirErro('Esta categoria ainda possui tecnologias. Remova ou realoque as tecnologias antes de excluí-la.');
-          this.itemParaExcluir = null;
-          return;
-        }
+        await this.categoriasService.excluir(id);
       } else if (tipo === 'conteudo') {
         this.dadosService.excluirConteudo(id);
       } else if (tipo === 'exemplo') {
@@ -1172,8 +1238,12 @@ export class AdminComponent implements OnInit {
       this.exibirSucesso(`"${nome}" foi excluído com sucesso!`);
       this.itemParaExcluir = null;
     } catch (error) {
+      // Ex.: 409 quando a categoria ainda tem tecnologias vinculadas no servidor.
       this.exibirErro(this.mensagemDaFalha(error));
       this.itemParaExcluir = null;
+    } finally {
+      this.excluindo = false;
+      this.cdr.markForCheck();
     }
   }
 }

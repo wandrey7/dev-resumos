@@ -21,7 +21,11 @@ disponiveis. Ao selecionar uma categoria, /categorias/<slug> mostra as
 tecnologias associadas. Cada tecnologia pode ser pesquisada pela pagina
 /pesquisa.
 
-Administradores podem criar, editar e excluir categorias no painel /admin.
-Uma categoria vinculada a tecnologias nao pode ser excluida; primeiro altere
-ou remova os vinculos das tecnologias. Categorias, tecnologias e conteudos
-ainda ficam salvos no localStorage deste navegador.
+As categorias sao lidas e gravadas pela API NestJS (carregando, vazio e erro
+sao tratados em /categorias e /categorias/<slug>). Administradores podem criar,
+editar e excluir categorias no painel /admin; o servidor exige perfil admin
+(401 sem token, 403 sem permissao). O nome da categoria e obrigatorio e unico.
+Uma categoria vinculada a tecnologias nao pode ser excluida (409); primeiro
+altere ou remova os vinculos das tecnologias. Tecnologias e conteudos ainda
+ficam salvos no localStorage deste navegador e se ligam as categorias da API
+pelo id ou, para dados antigos, pelo slug da categoria.

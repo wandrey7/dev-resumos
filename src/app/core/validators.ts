@@ -18,3 +18,8 @@ export const senhasIguaisValidator: ValidatorFn = (grupo: AbstractControl): Vali
   confirmar.setErrors(Object.keys(erros).length ? erros : null);
   return null;
 };
+
+/** Como `Validators.required`, mas também recusa texto só com espaços. */
+export const textoObrigatorioValidator: ValidatorFn = (
+  controle: AbstractControl,
+): ValidationErrors | null => (String(controle.value ?? '').trim() ? null : { required: true });

@@ -120,6 +120,11 @@ export class AuthService {
     }
   }
 
+  /** Cabeçalhos com o token da sessão, para serviços que chamam rotas protegidas. */
+  cabecalhosAutenticados(): HttpHeaders {
+    return this.headers();
+  }
+
   private async carregarPerfil(): Promise<void> {
     try {
       const usuario = await firstValueFrom(

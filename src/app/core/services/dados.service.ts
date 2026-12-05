@@ -5,31 +5,25 @@ import { conteudosIntrodutorios, exemplosIntrodutorios, novasTecnologiasIniciais
 
 const VERSAO_GUIAS_INICIAIS = 'devresumos_guias_iniciais_v1';
 
+/**
+ * As tecnologias ainda são locais e guardam o id das antigas categorias
+ * mockadas. Este mapa liga esses ids legados ao slug da categoria na API,
+ * sem reescrever os dados salvos das tecnologias.
+ */
+const CATEGORIAS_LEGADAS: Record<string, string> = {
+  'c-linguagens': 'linguagens',
+  'c-bancos': 'banco-de-dados',
+  'c-web': 'web',
+};
+
 @Injectable({ providedIn: 'root' })
 export class DadosService {
-  private readonly categoriasSubject = new BehaviorSubject<Categoria[]>([
-    {
-      id: 'c-linguagens',
-      nome: 'Linguagens',
-      slug: 'linguagens',
-      descricao: 'Linguagens de programação e desenvolvimento.',
-      ordem: 1,
-    },
-    {
-      id: 'c-bancos',
-      nome: 'Bancos de Dados',
-      slug: 'bancos-de-dados',
-      descricao: 'Consulta e manipulação de dados.',
-      ordem: 2,
-    },
-    {
-      id: 'c-web',
-      nome: 'Web',
-      slug: 'web',
-      descricao: 'Tecnologias para desenvolvimento web.',
-      ordem: 3,
-    },
-  ]);
+  /**
+   * Espelho somente leitura das categorias carregadas pela API.
+   * A fonte da verdade é o CategoriasService (HTTP); aqui não há dados fixos
+   * nem persistência local de categorias.
+   */
+  private readonly categoriasSubject = new BehaviorSubject<Categoria[]>([]);
 
   private readonly tecnologiasSubject = new BehaviorSubject<Tecnologia[]>([
     { id: 't-java', nome: 'Java', slug: 'java', descricao: 'Linguagem orientada a objetos, fortemente tipada.', categoriaId: 'c-linguagens', categoriaNome: 'Linguagens', popular: true, recente: false, versao: '21' },
@@ -70,7 +64,6 @@ export class DadosService {
   ]);
 
   constructor() {
-    this.restaurarLista('devresumos_categorias', this.categoriasSubject);
     this.restaurarLista('devresumos_tecnologias', this.tecnologiasSubject);
     this.restaurarLista('devresumos_conteudos', this.conteudosSubject);
     this.restaurarLista('devresumos_exemplos', this.exemplosSubject);
@@ -88,6 +81,46 @@ export class DadosService {
 
   getCategoriaBySlug(slug: string): Categoria | undefined {
     return this.getCategorias().find((categoria) => categoria.slug.toLowerCase() === slug.toLowerCase());
+  }
+
+  /** Chamado pelo CategoriasService sempre que a lista da API muda. */
+  sincronizarCategorias(categorias: Categoria[]): void {
+    this.categoriasSubject.next(categorias);
+  }
+
+  tecnologiaPertenceACategoria(tecnologia: Tecnologia, categoria: Categoria): boolean {
+    return (
+      tecnologia.categoriaId === categoria.id ||
+      CATEGORIAS_LEGADAS[tecnologia.categoriaId] === categoria.slug
+    );
+  }
+
+  getTecnologiasByCategoria(categoria: Categoria): Tecnologia[] {
+    return this.getTecnologias().filter((tecnologia) =>
+      this.tecnologiaPertenceACategoria(tecnologia, categoria),
+    );
+  }
+
+  /** Mantém o nome exibido nas tecnologias igual ao da categoria renomeada. */
+  atualizarCategoriaNasTecnologias(categoria: Categoria): void {
+    const tecnologias = this.getTecnologias();
+    if (
+      !tecnologias.some(
+        (item) =>
+          this.tecnologiaPertenceACategoria(item, categoria) && item.categoriaNome !== categoria.nome,
+      )
+    ) {
+      return;
+    }
+    this.publicarLista(
+      'devresumos_tecnologias',
+      this.tecnologiasSubject,
+      tecnologias.map((item) =>
+        this.tecnologiaPertenceACategoria(item, categoria)
+          ? { ...item, categoriaNome: categoria.nome }
+          : item,
+      ),
+    );
   }
 
   getTecnologias(): Tecnologia[] {
@@ -180,50 +213,6 @@ export class DadosService {
       this.tecnologiasSubject,
       this.getTecnologias().filter((tecnologia) => tecnologia.id !== id),
     );
-  }
-
-  salvarCategoria(dados: Partial<Categoria>): Categoria {
-    const categorias = [...this.getCategorias()];
-    const indice = dados.id ? categorias.findIndex((item) => item.id === dados.id) : -1;
-
-    if (indice >= 0) {
-      const atualizada = { ...categorias[indice], ...dados };
-      categorias[indice] = atualizada;
-      this.publicarLista(
-        'devresumos_tecnologias',
-        this.tecnologiasSubject,
-        this.getTecnologias().map((tecnologia) =>
-          tecnologia.categoriaId === atualizada.id
-            ? { ...tecnologia, categoriaNome: atualizada.nome }
-            : tecnologia,
-        ),
-      );
-      this.publicarLista('devresumos_categorias', this.categoriasSubject, categorias);
-      return atualizada;
-    }
-
-    const nova: Categoria = {
-      ...dados,
-      id: this.novoId('cat'),
-      nome: dados.nome || 'Nova Categoria',
-      slug: dados.slug || this.slug(dados.nome || 'nova-categoria'),
-      descricao: dados.descricao || '',
-      icone: dados.icone || 'folder',
-      ordem: dados.ordem ?? categorias.length + 1,
-    };
-    categorias.push(nova);
-    this.publicarLista('devresumos_categorias', this.categoriasSubject, categorias);
-    return nova;
-  }
-
-  excluirCategoria(id: string): boolean {
-    if (this.getTecnologias().some((tecnologia) => tecnologia.categoriaId === id)) return false;
-    this.publicarLista(
-      'devresumos_categorias',
-      this.categoriasSubject,
-      this.getCategorias().filter((categoria) => categoria.id !== id),
-    );
-    return true;
   }
 
   salvarConteudo(dados: Partial<Conteudo>): Conteudo {
@@ -319,11 +308,11 @@ export class DadosService {
       if (window.localStorage.getItem(VERSAO_GUIAS_INICIAIS)) return;
 
       const tecnologias = [...this.getTecnologias()];
-      if (this.getCategorias().some((categoria) => categoria.id === 'c-linguagens')) {
-        for (const nova of novasTecnologiasIniciais) {
-          if (!tecnologias.some((item) => item.id === nova.id || item.slug.toLowerCase() === nova.slug)) {
-            tecnologias.push(nova);
-          }
+      // As categorias agora vêm da API (ainda não carregada neste ponto); as
+      // tecnologias iniciais se ligam à categoria "linguagens" pelo slug.
+      for (const nova of novasTecnologiasIniciais) {
+        if (!tecnologias.some((item) => item.id === nova.id || item.slug.toLowerCase() === nova.slug)) {
+          tecnologias.push(nova);
         }
       }
 
