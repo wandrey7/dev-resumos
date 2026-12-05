@@ -137,12 +137,11 @@ export class LoginComponent {
 
     this.submetendo.set(true);
     const { email, senha } = this.loginForm.value;
-    const sucesso = await this.auth.login(email, senha);
+    const resultado = await this.auth.login(email, senha);
     this.submetendo.set(false);
 
-    if (!sucesso) {
-      // Erro sempre genérico: não revela se o e-mail existe (RF01/RF02).
-      this.erroMensagem.set('E-mail ou senha inválidos');
+    if (!resultado.ok) {
+      this.erroMensagem.set(resultado.erro);
       return;
     }
 
