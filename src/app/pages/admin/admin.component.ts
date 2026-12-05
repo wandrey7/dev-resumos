@@ -1,5 +1,6 @@
 import {
   AfterViewChecked,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
@@ -690,7 +691,8 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     public authService: AuthService,
     private fb: FormBuilder,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private changeDetector: ChangeDetectorRef,
   ) {
     this.formTecnologia = this.fb.group({
       nome: ['', [Validators.required]],
@@ -813,6 +815,7 @@ export class AdminComponent implements AfterViewChecked, OnInit {
   private async carregarUsuarios(): Promise<void> {
     try {
       this.usuarios = await this.authService.getUsuarios();
+      this.changeDetector.markForCheck();
     } catch (error) {
       this.exibirErro(this.mensagemDaFalha(error));
     }
@@ -1050,19 +1053,23 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     this.modalAberto = false;
     this.editandoId = null;
     this.restaurarFoco();
+    this.changeDetector.markForCheck();
   }
 
   exibirSucesso(msg: string) {
     this.mensagemErro = '';
     this.mensagemSucesso = msg;
+    this.changeDetector.markForCheck();
     setTimeout(() => {
       this.mensagemSucesso = '';
+      this.changeDetector.markForCheck();
     }, 3500);
   }
 
   exibirErro(msg: string) {
     this.mensagemSucesso = '';
     this.mensagemErro = msg;
+    this.changeDetector.markForCheck();
   }
 
   private mensagemDaFalha(error: unknown): string {
@@ -1215,6 +1222,7 @@ export class AdminComponent implements AfterViewChecked, OnInit {
 
   cancelarExclusao(focarTabela = false) {
     this.itemParaExcluir = null;
+    this.changeDetector.markForCheck();
     if (focarTabela) {
       this.focoAntesDoModal = null;
       document.querySelector<HTMLElement>('.admin-table-card')?.focus();
