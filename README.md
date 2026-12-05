@@ -31,6 +31,11 @@ npm run db:seed
 npm run start:dev
 ```
 
+Em `.env`, `HOST=127.0.0.1` restringe a API ao computador local. Para acesso
+externo, configure o endereço apropriado e proteja o serviço e o banco.
+`CORS_ORIGIN` aceita origens separadas por vírgula; inclua apenas os endereços
+de front-end autorizados.
+
 Categorias, tecnologias e conteúdos ainda são armazenados localmente no
 navegador; apenas as contas de usuário são sincronizadas com o servidor.
 

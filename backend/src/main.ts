@@ -9,7 +9,14 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  app.enableCors({ origin: config.get('CORS_ORIGIN') as string });
+  const origins = config.getOrThrow<string>('CORS_ORIGIN')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (origins.length === 0) {
+    throw new Error('CORS_ORIGIN deve conter ao menos uma origem válida.');
+  }
+  app.enableCors({ origin: origins });
 
   const portRaw = process.env.PORT;
   const port = Number(portRaw);
@@ -17,7 +24,12 @@ async function bootstrap() {
     throw new Error(`PORT invalido: ${portRaw}`);
   }
 
-  await app.listen(port);
+  const host = process.env.HOST;
+  if (host) {
+    await app.listen(port, host);
+  } else {
+    await app.listen(port);
+  }
 }
 
 void bootstrap().catch((error) => {

@@ -45,11 +45,14 @@ import { AuthService } from '../../core/services/auth.service';
         </ng-template>
 
         <button
+          #botaoMenu
           type="button"
           class="mobile-menu-btn"
           (click)="toggleMenuMobile()"
           [attr.aria-expanded]="menuMobileAberto"
-          aria-label="Abrir menu de navegação"
+          [attr.aria-label]="menuMobileAberto ? 'Fechar menu de navegação' : 'Abrir menu de navegação'"
+          aria-controls="mobile-navigation"
+          (keydown.escape)="fecharMenuMobile(botaoMenu)"
         >
           <svg *ngIf="!menuMobileAberto" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -64,10 +67,16 @@ import { AuthService } from '../../core/services/auth.service';
       </div>
 
       <!-- Menu Mobile Dropdown -->
-      <div *ngIf="menuMobileAberto" class="mobile-dropdown">
-        <a routerLink="/" (click)="fecharMenuMobile()" class="mobile-link">Início</a>
-        <a routerLink="/categorias" (click)="fecharMenuMobile()" class="mobile-link">Categorias</a>
-        <a routerLink="/pesquisa" (click)="fecharMenuMobile()" class="mobile-link">Pesquisa</a>
+      <nav
+        id="mobile-navigation"
+        class="mobile-dropdown"
+        aria-label="Navegação móvel"
+        [hidden]="!menuMobileAberto"
+        (keydown.escape)="fecharMenuMobile(botaoMenu)"
+      >
+        <a routerLink="/" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Início</a>
+        <a routerLink="/categorias" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Categorias</a>
+        <a routerLink="/pesquisa" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Pesquisa</a>
 
         <div class="mobile-auth-section">
           <ng-container *ngIf="usuario() as u; else mobileDeslogado">
@@ -78,15 +87,15 @@ import { AuthService } from '../../core/services/auth.service';
                 <span class="user-role">{{ ehAdmin() ? 'Administrador' : 'Usuário' }}</span>
               </div>
             </div>
-            <a *ngIf="ehAdmin()" routerLink="/admin" (click)="fecharMenuMobile()" class="btn-ghost-full">Painel Admin</a>
+            <a *ngIf="ehAdmin()" routerLink="/admin" (click)="fecharMenuMobile(botaoMenu)" class="btn-ghost-full">Painel Admin</a>
             <button type="button" class="btn-logout-full" (click)="sair()">Sair da conta</button>
           </ng-container>
           <ng-template #mobileDeslogado>
-            <a routerLink="/login" (click)="fecharMenuMobile()" class="btn-ghost-full">Entrar</a>
-            <a routerLink="/cadastro" (click)="fecharMenuMobile()" class="btn-primary-full">Cadastrar</a>
+            <a routerLink="/login" (click)="fecharMenuMobile(botaoMenu)" class="btn-ghost-full">Entrar</a>
+            <a routerLink="/cadastro" (click)="fecharMenuMobile(botaoMenu)" class="btn-primary-full">Cadastrar</a>
           </ng-template>
         </div>
-      </div>
+      </nav>
     </header>
   `,
 })
@@ -106,8 +115,9 @@ export class CabecalhoComponent {
     this.menuMobileAberto = !this.menuMobileAberto;
   }
 
-  fecharMenuMobile(): void {
+  fecharMenuMobile(botaoMenu?: HTMLButtonElement): void {
     this.menuMobileAberto = false;
+    botaoMenu?.focus();
   }
 
   async sair(): Promise<void> {
