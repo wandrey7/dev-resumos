@@ -1,3 +1,4 @@
+import { CATEGORIAS_API, categoriaApi } from '../testing/categorias-api.testing';
 import { DadosService } from './dados.service';
 
 describe('DadosService', () => {
@@ -67,12 +68,11 @@ describe('DadosService', () => {
     expect(restaurados.getConteudosByTecnologiaId('t-java')[0].id).toBe('meu-intro');
   });
 
-  it('persiste CRUD e mantém a categoria vinculada à tecnologia', () => {
+  it('mantém a categoria da API vinculada à tecnologia e atualiza o nome exibido', () => {
     const dados = new DadosService();
-    const categoria = dados.salvarCategoria({
-      nome: 'Rust e sistemas',
-      descricao: 'Linguagens de sistemas',
-    });
+    dados.sincronizarCategorias(CATEGORIAS_API);
+    const categoria = categoriaApi('web');
+
     const tecnologia = dados.salvarTecnologia({
       nome: 'Rust',
       categoriaId: categoria.id,
@@ -82,13 +82,44 @@ describe('DadosService', () => {
     expect(tecnologia.id).toBeTruthy();
     expect(tecnologia.slug).toBe('rust');
     expect(tecnologia.categoriaNome).toBe(categoria.nome);
-    expect(dados.excluirCategoria(categoria.id)).toBe(false);
+    expect(dados.getTecnologiasByCategoria(categoria).map((item) => item.id)).toContain(tecnologia.id);
 
-    const restaurados = new DadosService();
-    expect(restaurados.getCategorias().some((item) => item.id === categoria.id)).toBe(true);
-
-    dados.salvarCategoria({ id: categoria.id, nome: 'Sistemas' });
+    dados.atualizarCategoriaNasTecnologias({ ...categoria, nome: 'Sistemas' });
     expect(dados.getTecnologias().find((item) => item.id === tecnologia.id)?.categoriaNome).toBe('Sistemas');
+    expect(new DadosService().getTecnologias().find((item) => item.id === tecnologia.id)?.categoriaNome).toBe('Sistemas');
+  });
+
+  it('não guarda categorias localmente: o espelho vem só da API', () => {
+    localStorage.setItem(
+      'devresumos_categorias',
+      JSON.stringify([{ id: 'c-antiga', nome: 'Antiga', slug: 'antiga', descricao: '' }]),
+    );
+    const dados = new DadosService();
+
+    expect(dados.getCategorias()).toEqual([]);
+    dados.sincronizarCategorias(CATEGORIAS_API);
+    expect(dados.getCategoriaBySlug('LINGUAGENS')?.id).toBe('cat-1');
+    expect(dados.getCategorias()).toHaveLength(CATEGORIAS_API.length);
+    expect(localStorage.getItem('devresumos_categorias')).toContain('c-antiga');
+  });
+
+  it('liga tecnologias locais às categorias da API pelo id ou pelo id legado do mock', () => {
+    const dados = new DadosService();
+    const linguagens = categoriaApi('linguagens');
+    const bancos = categoriaApi('banco-de-dados');
+    const web = categoriaApi('web');
+
+    expect(dados.getTecnologiasByCategoria(linguagens).map((item) => item.slug)).toEqual(
+      expect.arrayContaining(['java', 'javascript', 'python', 'typescript', 'c', 'go']),
+    );
+    expect(dados.getTecnologiasByCategoria(bancos).map((item) => item.slug)).toEqual(['sql']);
+    expect(dados.getTecnologiasByCategoria(web).map((item) => item.slug)).toEqual(['html']);
+
+    const nova = dados.salvarTecnologia({ nome: 'Rust', categoriaId: web.id, descricao: 'x' });
+    expect(dados.getTecnologiasByCategoria(web).map((item) => item.id)).toContain(nova.id);
+    expect(dados.getTecnologiasByCategoria(linguagens).map((item) => item.id)).not.toContain(nova.id);
+    // O método original continua funcionando por id exato.
+    expect(dados.getTecnologiasByCategoriaId(web.id).map((item) => item.id)).toEqual([nova.id]);
   });
 
   it('remove conteúdos e exemplos associados ao excluir uma tecnologia', () => {

@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { CategoriasService } from '../../core/services/categorias.service';
 import { DadosService } from '../../core/services/dados.service';
 import { CardCategoriaComponent } from '../../shared/card-categoria/card-categoria.component';
 import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecnologia.component';
@@ -110,6 +111,7 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
 })
 export class HomeComponent {
   private readonly dados = inject(DadosService);
+  private readonly categoriasApi = inject(CategoriasService);
   private readonly router = inject(Router);
 
   readonly termoBusca = signal('');
@@ -126,9 +128,16 @@ export class HomeComponent {
   readonly categoriasComTecnologias = computed(() =>
     this.categorias().map((categoria) => ({
       categoria,
-      tecnologias: this.tecnologias().filter((tecnologia) => tecnologia.categoriaId === categoria.id),
+      tecnologias: this.tecnologias().filter((tecnologia) =>
+        this.dados.tecnologiaPertenceACategoria(tecnologia, categoria),
+      ),
     })),
   );
+
+  constructor() {
+    // As categorias vêm da API; o resultado chega ao DadosService.categorias$.
+    void this.categoriasApi.carregar();
+  }
 
   atualizarTermo(event: Event): void {
     if (event.target instanceof HTMLInputElement) {

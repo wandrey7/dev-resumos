@@ -31,8 +31,26 @@ npm run db:seed
 npm run start:dev
 ```
 
-Categorias, tecnologias e conteúdos ainda são armazenados localmente no
-navegador; apenas as contas de usuário são sincronizadas com o servidor.
+Tecnologias e conteúdos ainda são armazenados localmente no navegador; contas
+de usuário e categorias são sincronizadas com o servidor.
+
+## Categorias
+
+As telas `/categorias` e `/categorias/:slug` e a seção Categorias do painel
+admin usam a API (`backend/src/categorias`). As categorias iniciais vêm do
+seed (`npm run db:seed`).
+
+| Método   | Rota                         | Acesso  | Observações                                    |
+| -------- | ---------------------------- | ------- | ---------------------------------------------- |
+| `GET`    | `/api/categorias`            | Público | Lista ordenada por `ordem` e nome.             |
+| `GET`    | `/api/categorias/:id`        | Público | `404` se não existir.                          |
+| `GET`    | `/api/categorias/slug/:slug` | Público | `404` se não existir.                          |
+| `POST`   | `/api/categorias`            | Admin   | `nome` obrigatório e único; o `slug` é gerado. |
+| `PATCH`  | `/api/categorias/:id`        | Admin   | Mudar o `nome` atualiza o `slug`.              |
+| `DELETE` | `/api/categorias/:id`        | Admin   | `409` se houver tecnologias vinculadas.        |
+
+Rotas de escrita retornam `401` sem token e `403` sem perfil `admin`. Nome
+(ou slug) duplicado retorna `409`; nome sem letras ou números, `400`.
 
 ## Consulta de tecnologias
 

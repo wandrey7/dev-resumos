@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withInMemoryScrolling } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -12,7 +14,11 @@ describe('TecnologiaComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' }))],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
+      ],
     });
     harness = await RouterTestingHarness.create();
   });
