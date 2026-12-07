@@ -16,23 +16,17 @@ describe('CategoriasService', () => {
   let http: HttpTestingController;
   let service: CategoriasService;
 
-  function criarServico(comToken = false): void {
-    localStorage.clear();
-    if (comToken) localStorage.setItem('devresumos_token', 'token-admin');
+  function criarServico(): void {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(CategoriasService);
-    if (comToken) {
-      // O AuthService valida o token salvo assim que é criado.
-      http.expectOne(`${API_URL}/auth/me`).flush({ id: 'u1', nome: 'Admin', email: 'a@a.dev', perfil: 'admin', criadoEm: '' });
-    }
   }
 
   afterEach(() => http.verify());
 
-  it('carrega a lista da API, sem token, e espelha no DadosService', async () => {
+  it('carrega a lista da API e espelha no DadosService', async () => {
     criarServico();
     const pendente = service.carregar();
     expect(service.carregando()).toBe(true);
@@ -103,7 +97,7 @@ describe('CategoriasService', () => {
 
   describe('com sessão de admin', () => {
     beforeEach(async () => {
-      criarServico(true);
+      criarServico();
       const carga = service.carregar();
       responderListaDeCategorias(http);
       await carga;
@@ -112,7 +106,6 @@ describe('CategoriasService', () => {
     it('cria enviando o token e inclui na lista em ordem', async () => {
       const criacao = service.criar({ nome: 'DevOps', descricao: 'Infra', ordem: 7 });
       const req = http.expectOne({ method: 'POST', url: URL_CATEGORIAS });
-      expect(req.request.headers.get('Authorization')).toBe('Bearer token-admin');
       expect(req.request.body).toEqual({ nome: 'DevOps', descricao: 'Infra', ordem: 7 });
       req.flush({ id: 'cat-7', nome: 'DevOps', slug: 'devops', descricao: 'Infra', ordem: 7 });
 
@@ -146,7 +139,6 @@ describe('CategoriasService', () => {
       const dados = TestBed.inject(DadosService);
       const atualizacao = service.atualizar('cat-6', { nome: 'Web Moderna' });
       const req = http.expectOne({ method: 'PATCH', url: `${URL_CATEGORIAS}/cat-6` });
-      expect(req.request.headers.get('Authorization')).toBe('Bearer token-admin');
       req.flush({ ...categoriaApi('web'), nome: 'Web Moderna', slug: 'web-moderna' });
       await atualizacao;
 
@@ -157,7 +149,6 @@ describe('CategoriasService', () => {
     it('exclui por DELETE e remove da lista', async () => {
       const exclusao = service.excluir('cat-4');
       const req = http.expectOne({ method: 'DELETE', url: `${URL_CATEGORIAS}/cat-4` });
-      expect(req.request.headers.get('Authorization')).toBe('Bearer token-admin');
       req.flush({ mensagem: 'Categoria excluída com sucesso.' });
       await exclusao;
       expect(service.categorias().some((item) => item.id === 'cat-4')).toBe(false);

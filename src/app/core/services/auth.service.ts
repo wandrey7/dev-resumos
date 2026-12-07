@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Usuario } from '../models/models';
 import { API_URL } from './api-url';
@@ -19,18 +19,25 @@ interface RespostaLogin {
 
 export type ResultadoLogin = { ok: true } | { ok: false; erro: string };
 
-const CHAVE_TOKEN = 'devresumos_token';
+/**
+ * Marcador local de "existe sessão". Não é credencial: o token fica no cookie
+ * httpOnly `devresumos_sessao`, que o JavaScript não consegue ler.
+ */
+const CHAVE_SESSAO = 'devresumos_sessao';
+/** Chave antiga, onde o token ficava exposto ao JavaScript. Removida ao iniciar. */
+const CHAVE_TOKEN_ANTIGA = 'devresumos_token';
 const MENSAGEM_GENERICA = 'Não foi possível concluir a ação. Tente novamente.';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly _usuario = signal<Usuario | null>(null);
   readonly usuarioAtual = this._usuario.asReadonly();
-  /** Resolve depois de validar o token salvo contra o servidor. */
+  /** Resolve depois de validar a sessão (cookie) contra o servidor. */
   readonly pronto: Promise<void>;
 
   constructor(private readonly http: HttpClient) {
-    this.pronto = this.lerToken() ? this.carregarPerfil() : Promise.resolve();
+    this.removerTokenAntigo();
+    this.pronto = this.temSessao() ? this.carregarPerfil() : Promise.resolve();
   }
 
   get ehAdmin(): boolean {
@@ -39,10 +46,6 @@ export class AuthService {
 
   get estaAutenticado(): boolean {
     return this._usuario() !== null;
-  }
-
-  get cabecalhosAutenticacao(): HttpHeaders {
-    return this.headers();
   }
 
   async cadastrar(nome: string, email: string, senha: string): Promise<ResultadoCadastro> {
@@ -60,7 +63,8 @@ export class AuthService {
       const resposta = await firstValueFrom(
         this.http.post<RespostaLogin>(`${API_URL}/auth/login`, { email, senha }),
       );
-      this.gravarToken(resposta.access_token);
+      // O token vem no corpo para clientes de API, mas aqui só o cookie importa.
+      this.marcarSessao();
       this._usuario.set(resposta.usuario);
       return { ok: true };
     } catch (error) {
@@ -86,14 +90,12 @@ export class AuthService {
 
   async logout(): Promise<void> {
     try {
-      await firstValueFrom(
-        this.http.post(`${API_URL}/auth/logout`, {}, { headers: this.headers() }),
-      );
+      await firstValueFrom(this.http.post(`${API_URL}/auth/logout`, {}));
     } catch {
       // token já expirado/inválido: encerra a sessão local mesmo assim
     }
     this._usuario.set(null);
-    this.removerToken();
+    this.limparSessao();
   }
 
   async recuperarSenha(email: string): Promise<void> {
@@ -102,9 +104,7 @@ export class AuthService {
 
   async getUsuarios(): Promise<Usuario[]> {
     try {
-      return await firstValueFrom(
-        this.http.get<Usuario[]>(`${API_URL}/usuarios`, { headers: this.headers() }),
-      );
+      return await firstValueFrom(this.http.get<Usuario[]>(`${API_URL}/usuarios`));
     } catch (error) {
       throw new Error(this.extrairErro(error).erro);
     }
@@ -120,12 +120,8 @@ export class AuthService {
 
     try {
       const requisicao = dados.id
-        ? this.http.patch<Usuario>(`${API_URL}/usuarios/${dados.id}`, corpo, {
-            headers: this.headers(),
-          })
-        : this.http.post<Usuario>(`${API_URL}/usuarios`, corpo, {
-            headers: this.headers(),
-          });
+        ? this.http.patch<Usuario>(`${API_URL}/usuarios/${dados.id}`, corpo)
+        : this.http.post<Usuario>(`${API_URL}/usuarios`, corpo);
       const usuario = await firstValueFrom(requisicao);
       if (this._usuario()?.id === usuario.id) this._usuario.set(usuario);
       return usuario;
@@ -136,34 +132,20 @@ export class AuthService {
 
   async excluirUsuario(id: string): Promise<void> {
     try {
-      await firstValueFrom(
-        this.http.delete(`${API_URL}/usuarios/${id}`, { headers: this.headers() }),
-      );
+      await firstValueFrom(this.http.delete(`${API_URL}/usuarios/${id}`));
     } catch (error) {
       throw new Error(this.extrairErro(error).erro);
     }
   }
 
-  /** Cabeçalhos com o token da sessão, para serviços que chamam rotas protegidas. */
-  cabecalhosAutenticados(): HttpHeaders {
-    return this.headers();
-  }
-
   private async carregarPerfil(): Promise<void> {
     try {
-      const usuario = await firstValueFrom(
-        this.http.get<Usuario>(`${API_URL}/auth/me`, { headers: this.headers() }),
-      );
+      const usuario = await firstValueFrom(this.http.get<Usuario>(`${API_URL}/auth/me`));
       this._usuario.set(usuario);
     } catch {
       this._usuario.set(null);
-      this.removerToken();
+      this.limparSessao();
     }
-  }
-
-  private headers(): HttpHeaders {
-    const token = this.lerToken();
-    return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 
   private extrairErro(error: unknown): {
@@ -178,25 +160,33 @@ export class AuthService {
     };
   }
 
-  private lerToken(): string | null {
+  private temSessao(): boolean {
     try {
-      return localStorage.getItem(CHAVE_TOKEN);
+      return localStorage.getItem(CHAVE_SESSAO) !== null;
     } catch {
-      return null;
+      return false;
     }
   }
 
-  private gravarToken(token: string): void {
+  private marcarSessao(): void {
     try {
-      localStorage.setItem(CHAVE_TOKEN, token);
+      localStorage.setItem(CHAVE_SESSAO, '1');
     } catch {
-      // storage indisponível: sessão fica só em memória
+      // storage indisponível: a sessão continua valendo pelo cookie
     }
   }
 
-  private removerToken(): void {
+  private limparSessao(): void {
     try {
-      localStorage.removeItem(CHAVE_TOKEN);
+      localStorage.removeItem(CHAVE_SESSAO);
+    } catch {
+      // ignora
+    }
+  }
+
+  private removerTokenAntigo(): void {
+    try {
+      localStorage.removeItem(CHAVE_TOKEN_ANTIGA);
     } catch {
       // ignora
     }

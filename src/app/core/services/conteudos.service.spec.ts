@@ -1,5 +1,4 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpHeaders } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ConteudosService } from './conteudos.service';
@@ -8,7 +7,6 @@ import { API_URL } from './api-url';
 describe('ConteudosService', () => {
   let service: ConteudosService;
   let http: HttpTestingController;
-  const headers = new HttpHeaders({ Authorization: 'Bearer test-token' });
   const conteudo = {
     id: 'real-content-id',
     tecnologiaId: 'real-technology-id',
@@ -36,7 +34,7 @@ describe('ConteudosService', () => {
     http.expectOne(`${API_URL}/conteudos/${conteudo.id}`).flush(conteudo);
   });
 
-  it('creates, updates, and deletes through the API with admin headers', () => {
+  it('creates, updates, and deletes through the API', () => {
     const payload = {
       tecnologiaId: conteudo.tecnologiaId,
       titulo: conteudo.titulo,
@@ -44,22 +42,21 @@ describe('ConteudosService', () => {
       ordem: 0,
     };
 
-    service.criar(payload, headers).subscribe((item) => expect(item).toEqual(conteudo));
+    service.criar(payload).subscribe((item) => expect(item).toEqual(conteudo));
     const create = http.expectOne(`${API_URL}/conteudos`);
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual(payload);
-    expect(create.request.headers.get('Authorization')).toBe('Bearer test-token');
     create.flush(conteudo);
 
     service
-      .atualizar(conteudo.id, { titulo: 'Alterado' }, headers)
+      .atualizar(conteudo.id, { titulo: 'Alterado' })
       .subscribe((item) => expect(item).toEqual(conteudo));
     const update = http.expectOne(`${API_URL}/conteudos/${conteudo.id}`);
     expect(update.request.method).toBe('PATCH');
     update.flush(conteudo);
 
     service
-      .excluir(conteudo.id, headers)
+      .excluir(conteudo.id)
       .subscribe((result) => expect(result.mensagem).toContain('excluído'));
     const remove = http.expectOne(`${API_URL}/conteudos/${conteudo.id}`);
     expect(remove.request.method).toBe('DELETE');

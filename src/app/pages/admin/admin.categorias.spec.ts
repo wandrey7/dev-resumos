@@ -18,7 +18,7 @@ describe('AdminComponent · seção Categorias', () => {
 
   beforeEach(async () => {
     localStorage.clear();
-    localStorage.setItem('devresumos_token', 'token-admin');
+    localStorage.setItem('devresumos_sessao', '1');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -27,7 +27,7 @@ describe('AdminComponent · seção Categorias', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    // O AuthService valida o token salvo assim que é criado.
+    // O AuthService valida a sessão (cookie) assim que é criado.
     TestBed.inject(AuthService);
     harness = await RouterTestingHarness.create();
     http.expectOne(`${API_URL}/auth/me`).flush({ id: 'u1', nome: 'Admin', email: 'a@a.dev', perfil: 'admin', criadoEm: '' });
@@ -142,7 +142,6 @@ describe('AdminComponent · seção Categorias', () => {
       await enviarFormulario();
 
       const req = http.expectOne({ method: 'POST', url: URL_CATEGORIAS });
-      expect(req.request.headers.get('Authorization')).toBe('Bearer token-admin');
       expect(req.request.body).toEqual({ nome: 'DevOps', descricao: 'Infra e entrega' });
       req.flush({ id: 'cat-7', nome: 'DevOps', slug: 'devops', descricao: 'Infra e entrega', ordem: 7 });
       await atualizar();
@@ -214,7 +213,6 @@ describe('AdminComponent · seção Categorias', () => {
 
       clicar(modal!.querySelector('.btn-danger'));
       const req = http.expectOne({ method: 'DELETE', url: `${URL_CATEGORIAS}/cat-4` });
-      expect(req.request.headers.get('Authorization')).toBe('Bearer token-admin');
       req.flush({ mensagem: 'Categoria excluída com sucesso.' });
       await atualizar();
 

@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService, API_URL } from './auth.service';
+import { credenciaisInterceptor } from '../interceptors/credenciais.interceptor';
 import { Usuario } from '../models/models';
 
 const USUARIO: Usuario = {
@@ -16,26 +17,35 @@ describe('AuthService', () => {
   let auth: AuthService;
   let http: HttpTestingController;
 
-  beforeEach(() => {
-    localStorage.clear();
+  function configurar(): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([credenciaisInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     auth = TestBed.inject(AuthService);
     http = TestBed.inject(HttpTestingController);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    configurar();
   });
 
   afterEach(() => http.verify());
 
-  it('login guarda o token e o perfil devolvido pela API', async () => {
+  it('login guarda o perfil e a sessão fica no cookie, não no localStorage', async () => {
     const resultado = auth.login('ana@exemplo.com', 'senha123');
 
     const req = http.expectOne(`${API_URL}/auth/login`);
     expect(req.request.method).toBe('POST');
+    expect(req.request.withCredentials).toBe(true);
     req.flush({ access_token: 'token-jwt', usuario: USUARIO });
 
     expect(await resultado).toEqual({ ok: true });
-    expect(localStorage.getItem('devresumos_token')).toBe('token-jwt');
+    expect(localStorage.getItem('devresumos_token')).toBeNull();
+    expect(localStorage.getItem('devresumos_sessao')).toBe('1');
     expect(auth.usuarioAtual()).toEqual(USUARIO);
     expect(auth.ehAdmin).toBe(false);
   });
@@ -49,7 +59,7 @@ describe('AuthService', () => {
 
     expect(await resultado).toEqual({ ok: false, erro: 'E-mail ou senha inválidos.' });
     expect(auth.usuarioAtual()).toBeNull();
-    expect(localStorage.getItem('devresumos_token')).toBeNull();
+    expect(localStorage.getItem('devresumos_sessao')).toBeNull();
   });
 
   it('login informa quando a API está indisponível', async () => {
@@ -81,19 +91,17 @@ describe('AuthService', () => {
     });
   });
 
-  function recriarComToken(): void {
+  function recriarComSessao(): void {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    auth = TestBed.inject(AuthService);
-    http = TestBed.inject(HttpTestingController);
+    localStorage.setItem('devresumos_sessao', '1');
+    configurar();
   }
 
   it('logout encerra a sessão local mesmo se a API falhar', async () => {
-    localStorage.setItem('devresumos_token', 'token-jwt');
-    recriarComToken();
-    http.expectOne(`${API_URL}/auth/me`).flush(USUARIO);
+    recriarComSessao();
+    const perfil = http.expectOne(`${API_URL}/auth/me`);
+    expect(perfil.request.withCredentials).toBe(true);
+    perfil.flush(USUARIO);
     await auth.pronto;
 
     const saida = auth.logout();
@@ -101,20 +109,29 @@ describe('AuthService', () => {
     await saida;
 
     expect(auth.usuarioAtual()).toBeNull();
-    expect(localStorage.getItem('devresumos_token')).toBeNull();
+    expect(localStorage.getItem('devresumos_sessao')).toBeNull();
   });
 
-  it('lista usuários com o token no cabeçalho', async () => {
-    localStorage.setItem('devresumos_token', 'token-jwt');
-    recriarComToken();
+  it('lista usuários usando o cookie de sessão, sem token no cabeçalho', async () => {
+    recriarComSessao();
     http.expectOne(`${API_URL}/auth/me`).flush(USUARIO);
     await auth.pronto;
 
     const lista = auth.getUsuarios();
     const req = http.expectOne(`${API_URL}/usuarios`);
-    expect(req.request.headers.get('Authorization')).toBe('Bearer token-jwt');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    expect(req.request.withCredentials).toBe(true);
     req.flush([USUARIO]);
 
     expect(await lista).toEqual([USUARIO]);
+  });
+
+  it('apaga o token antigo que ficou no localStorage de versões anteriores', () => {
+    TestBed.resetTestingModule();
+    localStorage.setItem('devresumos_token', 'token-antigo-exposto');
+    configurar();
+
+    expect(localStorage.getItem('devresumos_token')).toBeNull();
+    // sem marcador de sessão, nada é consultado no servidor
   });
 });

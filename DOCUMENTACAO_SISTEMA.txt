@@ -10,9 +10,10 @@ Admin (ou /admin) gerencia categorias, tecnologias, conteudos, exemplos de
 codigo e usuarios.
 
 A autenticacao e feita pela API NestJS: as senhas usam hash bcrypt e a sessao
-usa um token JWT com expiracao. O token e enviado pelo cabecalho Authorization
-e o painel administrativo exige perfil admin, retornando 401 sem token e 403
-sem permissao. Nao existem credenciais fixas no front-end.
+usa um token JWT com expiracao, guardado em cookie httpOnly (devresumos_sessao)
+que o JavaScript da pagina nao consegue ler. O front envia o cookie com
+withCredentials e o painel administrativo exige perfil admin, retornando 401
+sem sessao e 403 sem permissao. Nao existem credenciais fixas no front-end.
 
 CATEGORIAS
 ----------
@@ -24,8 +25,8 @@ tecnologias associadas. Cada tecnologia pode ser pesquisada pela pagina
 As categorias sao lidas e gravadas pela API NestJS (carregando, vazio e erro
 sao tratados em /categorias e /categorias/<slug>). Administradores podem criar,
 editar e excluir categorias no painel /admin; o servidor exige perfil admin
-(401 sem token, 403 sem permissao). O nome da categoria e obrigatorio e unico.
+(401 sem sessao, 403 sem permissao). O nome da categoria e obrigatorio e unico.
 Uma categoria vinculada a tecnologias nao pode ser excluida (409); primeiro
-altere ou remova os vinculos das tecnologias. Tecnologias e conteudos ainda
-ficam salvos no localStorage deste navegador e se ligam as categorias da API
-pelo id ou, para dados antigos, pelo slug da categoria.
+altere ou remova os vinculos das tecnologias. Tecnologias, conteudos e exemplos
+tambem vem da API; o DadosService ainda mantem uma copia em localStorage apenas
+como espelho legado.

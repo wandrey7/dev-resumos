@@ -1,4 +1,4 @@
-import { HttpHeaders, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ExemplosService } from './exemplos.service';
@@ -7,7 +7,6 @@ import { API_URL } from './api-url';
 describe('ExemplosService', () => {
   let service: ExemplosService;
   let http: HttpTestingController;
-  const headers = new HttpHeaders({ Authorization: 'Bearer test-token' });
   const exemplo = {
     id: 'real-example-id',
     conteudoId: 'real-content-id',
@@ -36,7 +35,7 @@ describe('ExemplosService', () => {
     http.expectOne(`${API_URL}/exemplos/${exemplo.id}`).flush(exemplo);
   });
 
-  it('creates, updates, and deletes through the API with admin headers', () => {
+  it('creates, updates, and deletes through the API', () => {
     const payload = {
       conteudoId: exemplo.conteudoId,
       titulo: exemplo.titulo,
@@ -45,21 +44,21 @@ describe('ExemplosService', () => {
       ordem: exemplo.ordem,
     };
 
-    service.criar(payload, headers).subscribe((item) => expect(item).toEqual(exemplo));
+    service.criar(payload).subscribe((item) => expect(item).toEqual(exemplo));
     const create = http.expectOne(`${API_URL}/exemplos`);
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual(payload);
     create.flush(exemplo);
 
     service
-      .atualizar(exemplo.id, { ordem: 2 }, headers)
+      .atualizar(exemplo.id, { ordem: 2 })
       .subscribe((item) => expect(item).toEqual(exemplo));
     const update = http.expectOne(`${API_URL}/exemplos/${exemplo.id}`);
     expect(update.request.method).toBe('PATCH');
     update.flush(exemplo);
 
     service
-      .excluir(exemplo.id, headers)
+      .excluir(exemplo.id)
       .subscribe((result) => expect(result.mensagem).toContain('excluído'));
     const remove = http.expectOne(`${API_URL}/exemplos/${exemplo.id}`);
     expect(remove.request.method).toBe('DELETE');

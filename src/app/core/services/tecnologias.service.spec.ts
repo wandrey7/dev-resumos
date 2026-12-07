@@ -1,5 +1,4 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpHeaders } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -48,40 +47,34 @@ describe('TecnologiasService', () => {
     ]);
   });
 
-  it('sends authenticated create, update, and delete requests', async () => {
-    const headers = new HttpHeaders({
-      Authorization: 'Bearer admin-token',
-    });
+  it('sends create, update, and delete requests to the API', async () => {
     const dados: DadosTecnologia = {
       nome: 'TypeScript',
       descricao: 'JavaScript com tipos.',
       categoriaId: 'cat-1',
     };
 
-    const criacao = firstValueFrom(service.criar(dados, headers));
+    const criacao = firstValueFrom(service.criar(dados));
     const requisicaoCriacao = http.expectOne(`${API_URL}/tecnologias`);
     expect(requisicaoCriacao.request.method).toBe('POST');
-    expect(requisicaoCriacao.request.headers.get('Authorization')).toBe('Bearer admin-token');
     requisicaoCriacao.flush(TECNOLOGIA);
     await expect(criacao).resolves.toEqual(
       expect.objectContaining({ categoriaNome: 'Linguagens' }),
     );
 
     const atualizacao = firstValueFrom(
-      service.atualizar('tec-ts', { nome: 'TypeScript 6' }, headers),
+      service.atualizar('tec-ts', { nome: 'TypeScript 6' }),
     );
     const requisicaoAtualizacao = http.expectOne(`${API_URL}/tecnologias/tec-ts`);
     expect(requisicaoAtualizacao.request.method).toBe('PATCH');
-    expect(requisicaoAtualizacao.request.headers.get('Authorization')).toBe('Bearer admin-token');
     requisicaoAtualizacao.flush(TECNOLOGIA);
     await expect(atualizacao).resolves.toEqual(
       expect.objectContaining({ categoriaNome: 'Linguagens' }),
     );
 
-    const exclusao = firstValueFrom(service.excluir('tec-ts', headers));
+    const exclusao = firstValueFrom(service.excluir('tec-ts'));
     const requisicaoExclusao = http.expectOne(`${API_URL}/tecnologias/tec-ts`);
     expect(requisicaoExclusao.request.method).toBe('DELETE');
-    expect(requisicaoExclusao.request.headers.get('Authorization')).toBe('Bearer admin-token');
     requisicaoExclusao.flush({ mensagem: 'Tecnologia excluída com sucesso.' });
     await expect(exclusao).resolves.toEqual({
       mensagem: 'Tecnologia excluída com sucesso.',

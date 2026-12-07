@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Perfil } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
+import type { Response as SupertestResponse } from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthController } from './auth.controller';
@@ -98,6 +99,17 @@ describe('Auth (logout invalida o token)', () => {
     return resposta.body.access_token as string;
   };
 
+  const cookiesDaResposta = (resposta: SupertestResponse): string[] =>
+    (resposta.headers['set-cookie'] as unknown as string[]) ?? [];
+
+  const cookieSessao = (resposta: SupertestResponse): string => {
+    const cookie = cookiesDaResposta(resposta).find((item) =>
+      item.startsWith('devresumos_sessao='),
+    );
+    if (!cookie) throw new Error('cookie de sessão ausente');
+    return cookie.split(';')[0];
+  };
+
   const perfil = (token: string) =>
     request(app.getHttpServer())
       .get('/auth/me')
@@ -126,5 +138,45 @@ describe('Auth (logout invalida o token)', () => {
   it('aceita tokens antigos (sem versão) enquanto não houve logout', async () => {
     const tokenSemVersao = await jwt.signAsync({ sub: 'usr-1' });
     await perfil(tokenSemVersao).expect(200);
+  });
+
+  it('login grava o token em cookie httpOnly e a sessão funciona pelo cookie', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'ana@exemplo.com', senha: 'senha-segura' })
+      .expect(201);
+
+    const cookie = cookiesDaResposta(login).find((item) =>
+      item.startsWith('devresumos_sessao='),
+    );
+    expect(cookie).toBeDefined();
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toContain('Max-Age=28800'); // 8h padrão de JWT_EXPIRES_IN
+
+    const resposta = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', cookieSessao(login))
+      .expect(200);
+    expect(resposta.body.email).toBe('ana@exemplo.com');
+  });
+
+  it('logout apaga o cookie e invalida a sessão usada por ele', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'ana@exemplo.com', senha: 'senha-segura' })
+      .expect(201);
+    const cookie = cookieSessao(login);
+
+    const saida = await request(app.getHttpServer())
+      .post('/auth/logout')
+      .set('Cookie', cookie)
+      .expect(201);
+    expect(cookiesDaResposta(saida).join(';')).toContain('devresumos_sessao=;');
+
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', cookie)
+      .expect(401);
   });
 });
