@@ -32,6 +32,11 @@ npm run db:seed
 npm run start:dev
 ```
 
+Em `.env`, `HOST=127.0.0.1` restringe a API ao computador local. Para acesso
+externo, configure o endereço apropriado e proteja o serviço e o banco.
+`CORS_ORIGIN` aceita origens separadas por vírgula; inclua apenas os endereços
+de front-end autorizados.
+
 Contas, categorias, tecnologias, conteúdos e exemplos de código são
 sincronizados com a API NestJS. O painel administrativo usa os endpoints
 protegidos para criar, editar e excluir esses recursos; leituras públicas não

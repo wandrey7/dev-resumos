@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Usuario } from '../models/models';
 import { API_URL } from './api-url';
@@ -16,6 +16,8 @@ interface RespostaLogin {
   access_token: string;
   usuario: Usuario;
 }
+
+export type ResultadoLogin = { ok: true } | { ok: false; erro: string };
 
 const CHAVE_TOKEN = 'devresumos_token';
 const MENSAGEM_GENERICA = 'Não foi possível concluir a ação. Tente novamente.';
@@ -53,16 +55,32 @@ export class AuthService {
     }
   }
 
-  async login(email: string, senha: string): Promise<boolean> {
+  async login(email: string, senha: string): Promise<ResultadoLogin> {
     try {
       const resposta = await firstValueFrom(
         this.http.post<RespostaLogin>(`${API_URL}/auth/login`, { email, senha }),
       );
       this.gravarToken(resposta.access_token);
       this._usuario.set(resposta.usuario);
-      return true;
-    } catch {
-      return false;
+      return { ok: true };
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse)) throw error;
+
+      if (error.status === 401) {
+        return { ok: false, erro: 'E-mail ou senha inválidos.' };
+      }
+
+      if (error.status === 0 || error.status >= 500) {
+        return {
+          ok: false,
+          erro: 'Serviço temporariamente indisponível. Tente novamente em instantes.',
+        };
+      }
+
+      return {
+        ok: false,
+        erro: 'Não foi possível entrar. Verifique os dados e tente novamente.',
+      };
     }
   }
 

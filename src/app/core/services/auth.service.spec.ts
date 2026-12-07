@@ -34,22 +34,32 @@ describe('AuthService', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ access_token: 'token-jwt', usuario: USUARIO });
 
-    expect(await resultado).toBe(true);
+    expect(await resultado).toEqual({ ok: true });
     expect(localStorage.getItem('devresumos_token')).toBe('token-jwt');
     expect(auth.usuarioAtual()).toEqual(USUARIO);
     expect(auth.ehAdmin).toBe(false);
   });
 
-  it('login inválido retorna false sem detalhar o erro', async () => {
+  it('login inválido retorna mensagem genérica para credenciais incorretas', async () => {
     const resultado = auth.login('ana@exemplo.com', 'errada');
 
     http
       .expectOne(`${API_URL}/auth/login`)
       .flush({ message: 'E-mail ou senha inválidos' }, { status: 401, statusText: 'Unauthorized' });
 
-    expect(await resultado).toBe(false);
+    expect(await resultado).toEqual({ ok: false, erro: 'E-mail ou senha inválidos.' });
     expect(auth.usuarioAtual()).toBeNull();
     expect(localStorage.getItem('devresumos_token')).toBeNull();
+  });
+
+  it('login informa quando a API está indisponível', async () => {
+    const resultado = auth.login('ana@exemplo.com', 'senha123');
+    http.expectOne(`${API_URL}/auth/login`).error(new ProgressEvent('error'));
+
+    expect(await resultado).toEqual({
+      ok: false,
+      erro: 'Serviço temporariamente indisponível. Tente novamente em instantes.',
+    });
   });
 
   it('cadastro retorna ok no sucesso e campo no e-mail duplicado', async () => {
