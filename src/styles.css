@@ -43,7 +43,9 @@
   --danger-hover: #dc2626;
 
   /* Fontes */
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Espaçamentos e Raios */
@@ -59,7 +61,9 @@
 }
 
 /* Reset Básico */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -95,7 +99,9 @@ button {
   background: none;
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   font-family: inherit;
   color: inherit;
 }
@@ -198,7 +204,8 @@ input, textarea, select {
   gap: 0.4rem;
 }
 
-.nav-link:hover, .nav-link.active {
+.nav-link:hover,
+.nav-link.active {
   color: var(--text-primary);
 }
 
@@ -323,7 +330,10 @@ input, textarea, select {
 /* ==========================================================================
    BOTÕES & AÇÕES GERAIS
    ========================================================================== */
-.btn-primary, .btn-primary-sm, .btn-primary-block, .btn-primary-full {
+.btn-primary,
+.btn-primary-sm,
+.btn-primary-block,
+.btn-primary-full {
   background-color: var(--accent-primary);
   color: #ffffff;
   font-weight: 600;
@@ -332,15 +342,22 @@ input, textarea, select {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  transition: background-color var(--transition-fast), transform var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
   white-space: nowrap;
 }
 
-.btn-primary:hover, .btn-primary-sm:hover, .btn-primary-block:hover, .btn-primary-full:hover {
+.btn-primary:hover,
+.btn-primary-sm:hover,
+.btn-primary-block:hover,
+.btn-primary-full:hover {
   background-color: var(--accent-hover);
 }
 
-.btn-primary:active, .btn-primary-sm:active, .btn-primary-block:active {
+.btn-primary:active,
+.btn-primary-sm:active,
+.btn-primary-block:active {
   background-color: var(--accent-active);
   transform: translateY(1px);
 }
@@ -367,7 +384,9 @@ input, textarea, select {
   font-size: 0.9rem;
 }
 
-.btn-ghost, .btn-ghost-sm, .btn-ghost-full {
+.btn-ghost,
+.btn-ghost-sm,
+.btn-ghost-full {
   color: var(--text-secondary);
   font-weight: 500;
   border-radius: var(--radius-md);
@@ -379,7 +398,9 @@ input, textarea, select {
   background-color: transparent;
 }
 
-.btn-ghost:hover, .btn-ghost-sm:hover, .btn-ghost-full:hover {
+.btn-ghost:hover,
+.btn-ghost-sm:hover,
+.btn-ghost-full:hover {
   color: var(--text-primary);
   background-color: var(--bg-surface-elevated);
   border-color: var(--border-medium);
@@ -425,7 +446,6 @@ input, textarea, select {
   font-size: 0.85rem;
 }
 
-
 /* ==========================================================================
    CARDS DE TECNOLOGIA E CATEGORIA
    ========================================================================== */
@@ -437,7 +457,10 @@ input, textarea, select {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .card-tecnologia:hover {
@@ -565,7 +588,9 @@ input, textarea, select {
 
 .card-cat-arrow {
   color: var(--text-muted);
-  transition: transform var(--transition-fast), color var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .card-categoria:hover .card-cat-arrow {
@@ -597,7 +622,11 @@ input, textarea, select {
 .hero-section {
   padding: 4.5rem 1.5rem 3rem;
   text-align: center;
-  background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.15), transparent 70%);
+  background: radial-gradient(
+    ellipse 80% 50% at 50% -20%,
+    rgba(14, 165, 233, 0.15),
+    transparent 70%
+  );
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -646,7 +675,9 @@ input, textarea, select {
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-lg);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .hero-search-form .search-input-wrapper:focus-within {
@@ -822,7 +853,8 @@ input, textarea, select {
   text-decoration: underline;
 }
 
-.form-input, .form-textarea {
+.form-input,
+.form-textarea {
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-md);
@@ -830,11 +862,14 @@ input, textarea, select {
   font-size: 0.9rem;
   color: var(--text-primary);
   outline: none;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
   width: 100%;
 }
 
-.form-input:focus, .form-textarea:focus {
+.form-input:focus,
+.form-textarea:focus {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 2px var(--border-focus);
 }
@@ -1370,7 +1405,8 @@ input, textarea, select {
 }
 
 @media (max-width: 767px) {
-  .nav-links, .header-actions {
+  .nav-links,
+  .header-actions {
     display: none;
   }
 
@@ -1476,7 +1512,8 @@ input, textarea, select {
     width: 100%;
   }
 
-  .admin-table th, .admin-table td {
+  .admin-table th,
+  .admin-table td {
     padding: 0.75rem 0.5rem;
     font-size: 0.8rem;
   }
@@ -1512,7 +1549,6 @@ input, textarea, select {
     transform: scale(1);
   }
 }
-
 
 /* ==========================================================================
    PAINEL ADMINISTRATIVO (/admin)
@@ -1778,7 +1814,9 @@ input, textarea, select {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   text-align: left;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .admin-quick-action:hover {
@@ -1927,6 +1965,29 @@ input, textarea, select {
   gap: 0.75rem;
   margin-bottom: 1.5rem;
   animation: slideDown 200ms ease;
+}
+
+.admin-loading,
+.admin-error {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+}
+
+.admin-loading {
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+}
+
+.admin-error {
+  color: #fca5a5;
+  background: var(--danger-bg);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
 .toast-close {
@@ -2378,7 +2439,8 @@ input, textarea, select {
 }
 
 @media (max-width: 767px) {
-  .nav-links, .header-actions {
+  .nav-links,
+  .header-actions {
     display: none;
   }
 
@@ -2477,7 +2539,8 @@ input, textarea, select {
     width: 100%;
   }
 
-  .admin-table th, .admin-table td {
+  .admin-table th,
+  .admin-table td {
     padding: 0.75rem 0.5rem;
     font-size: 0.8rem;
   }

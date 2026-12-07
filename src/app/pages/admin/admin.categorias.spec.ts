@@ -48,6 +48,20 @@ describe('AdminComponent · seção Categorias', () => {
   async function abrir(respostaLista: 'ok' | 'pendente' = 'ok'): Promise<void> {
     await harness.navigateByUrl('/admin/categorias', AdminComponent);
     http.expectOne({ method: 'GET', url: `${API_URL}/usuarios` }).flush([]);
+    http.expectOne(`${API_URL}/tecnologias`).flush([
+      {
+        id: 'tec-java',
+        nome: 'Java',
+        slug: 'java',
+        descricao: 'Tecnologia da API',
+        categoriaId: 'cat-1',
+        categoria: categoriaApi('linguagens'),
+        popular: true,
+        recente: false,
+      },
+    ]);
+    http.expectOne(`${API_URL}/conteudos`).flush([]);
+    http.expectOne(`${API_URL}/exemplos`).flush([]);
     if (respostaLista === 'ok') responderListaDeCategorias(http);
     await atualizar();
   }

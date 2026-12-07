@@ -9,21 +9,31 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { distinctUntilChanged, map, of, startWith, switchMap, timer } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  map,
+  of,
+  startWith,
+  switchMap,
+  timer,
+} from 'rxjs';
 import { ResultadoPesquisa } from '../../core/models/models';
 import { MIN_CARACTERES_BUSCA, PesquisaService } from '../../core/services/pesquisa.service';
 import { DestacarTermoPipe } from '../../shared/pipes/destacar-termo.pipe';
 
-/** Tempo simulado de busca (os dados são locais). Também evita recalcular a cada tecla. */
+/** Debounce antes de consultar a API. */
 const ATRASO_BUSCA_MS = 200;
 
 type EstadoPesquisa =
   | { tipo: 'inicial'; termo: string }
   | { tipo: 'curto'; termo: string }
   | { tipo: 'carregando'; termo: string }
-  | { tipo: 'pronto'; termo: string; resultado: ResultadoPesquisa };
+  | { tipo: 'pronto'; termo: string; resultado: ResultadoPesquisa }
+  | { tipo: 'erro'; termo: string; mensagem: string };
 
 @Component({
   selector: 'app-pesquisa',
@@ -78,8 +88,9 @@ type EstadoPesquisa =
         </form>
       </header>
 
-      <div class="pesquisa-conteudo" aria-live="polite" [attr.aria-busy]="estado().tipo === 'carregando'">
-        @switch (estado().tipo) {
+      @let estadoAtual = estado();
+      <div class="pesquisa-conteudo" aria-live="polite" [attr.aria-busy]="estadoAtual.tipo === 'carregando'">
+        @switch (estadoAtual.tipo) {
           @case ('inicial') {
             <div class="pesquisa-estado">
               <p class="pesquisa-estado-titulo">O que você quer consultar?</p>
@@ -107,6 +118,13 @@ type EstadoPesquisa =
             <div class="pesquisa-estado" role="status">
               <span class="pesquisa-spinner" aria-hidden="true"></span>
               <p class="pesquisa-estado-texto">Buscando por '{{ estado().termo }}'...</p>
+            </div>
+          }
+
+          @case ('erro') {
+            <div class="pesquisa-estado" role="alert">
+              <p class="pesquisa-estado-titulo">Não foi possível realizar a pesquisa.</p>
+              <p class="pesquisa-estado-texto">{{ estadoAtual.mensagem }}</p>
             </div>
           }
 
@@ -193,7 +211,7 @@ export class PesquisaComponent {
 
   /**
    * Estado da tela, derivado da URL (?q=). O timer dentro do switchMap faz o papel
-   * de debounce: uma busca nova cancela a anterior, e termos repetidos são ignorados.
+   * de debounce; switchMap cancela consultas HTTP anteriores.
    */
   protected readonly estado = toSignal(
     this.rota.queryParamMap.pipe(
@@ -207,12 +225,23 @@ export class PesquisaComponent {
           return of<EstadoPesquisa>({ tipo: 'curto', termo });
         }
         return timer(ATRASO_BUSCA_MS).pipe(
-          map(
-            (): EstadoPesquisa => ({
-              tipo: 'pronto',
-              termo,
-              resultado: this.pesquisaService.buscar(termo),
-            }),
+          switchMap(() =>
+            this.pesquisaService.buscar(termo).pipe(
+              map(
+                (resultado): EstadoPesquisa => ({
+                  tipo: 'pronto',
+                  termo,
+                  resultado,
+                }),
+              ),
+              catchError((error: unknown) =>
+                of<EstadoPesquisa>({
+                  tipo: 'erro',
+                  termo,
+                  mensagem: this.mensagemErro(error),
+                }),
+              ),
+            ),
           ),
           startWith<EstadoPesquisa>({ tipo: 'carregando', termo }),
         );
@@ -250,5 +279,15 @@ export class PesquisaComponent {
       queryParams: { q: termo || null },
       queryParamsHandling: 'merge',
     });
+  }
+
+  private mensagemErro(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const mensagem = (error.error as { message?: unknown } | null)?.message;
+      if (typeof mensagem === 'string') return mensagem;
+      if (Array.isArray(mensagem)) return mensagem.join(' ');
+      return 'Verifique sua conexão e tente novamente.';
+    }
+    return 'Ocorreu um erro inesperado. Tente novamente.';
   }
 }

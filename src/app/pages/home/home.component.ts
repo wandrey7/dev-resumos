@@ -2,9 +2,18 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { CategoriasService } from '../../core/services/categorias.service';
+import { Observable, catchError, map, of, startWith } from 'rxjs';
+import { Tecnologia } from '../../core/models/models';
 import { DadosService } from '../../core/services/dados.service';
+import { TecnologiasService } from '../../core/services/tecnologias.service';
 import { CardCategoriaComponent } from '../../shared/card-categoria/card-categoria.component';
 import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecnologia.component';
+
+type EstadoListaTecnologias =
+  { tipo: 'carregando' } | { tipo: 'carregado'; tecnologias: Tecnologia[] } | { tipo: 'erro' };
+
+const LISTA_CARREGANDO: EstadoListaTecnologias = { tipo: 'carregando' };
+const LISTA_COM_ERRO: EstadoListaTecnologias = { tipo: 'erro' };
 
 @Component({
   selector: 'app-home',
@@ -22,7 +31,15 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
 
           <form class="hero-search-form" (submit)="executarBusca($event)">
             <div class="search-input-wrapper">
-              <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                class="search-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
@@ -60,11 +77,48 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
           </div>
           <a routerLink="/categorias" class="link-more">Ver categorias</a>
         </div>
-        <div class="tech-grid">
-          @for (tecnologia of tecnologiasPopulares(); track tecnologia.id) {
-            <app-card-tecnologia [tecnologia]="tecnologia" />
-          }
+        @let populares = estadoPopulares();
+        @if (populares.tipo === 'carregando') {
+          <p class="home-list-state" role="status">Carregando tecnologias populares...</p>
+        } @else if (populares.tipo === 'erro') {
+          <p class="home-list-state home-list-error" role="alert">
+            Não foi possível carregar as tecnologias populares. Tente novamente mais tarde.
+          </p>
+        } @else if (populares.tecnologias.length) {
+          <div class="tech-grid">
+            @for (tecnologia of populares.tecnologias; track tecnologia.id) {
+              <app-card-tecnologia [tecnologia]="tecnologia" />
+            }
+          </div>
+        } @else {
+          <p class="home-list-state">Nenhuma tecnologia popular disponível.</p>
+        }
+      </section>
+
+      <section class="section-container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Tecnologias recentes</h2>
+            <p class="section-subtitle">Confira as tecnologias adicionadas mais recentemente.</p>
+          </div>
+          <a routerLink="/categorias" class="link-more">Ver categorias</a>
         </div>
+        @let recentes = estadoRecentes();
+        @if (recentes.tipo === 'carregando') {
+          <p class="home-list-state" role="status">Carregando tecnologias recentes...</p>
+        } @else if (recentes.tipo === 'erro') {
+          <p class="home-list-state home-list-error" role="alert">
+            Não foi possível carregar as tecnologias recentes. Tente novamente mais tarde.
+          </p>
+        } @else if (recentes.tecnologias.length) {
+          <div class="tech-grid">
+            @for (tecnologia of recentes.tecnologias; track tecnologia.id) {
+              <app-card-tecnologia [tecnologia]="tecnologia" />
+            }
+          </div>
+        } @else {
+          <p class="home-list-state">Nenhuma tecnologia recente disponível.</p>
+        }
       </section>
 
       <section class="section-container section-categorias-preview">
@@ -107,36 +161,61 @@ import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecno
       font-size: 1.2rem;
       margin-bottom: 1rem;
     }
+
+    .home-list-state {
+      padding: 1rem;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .home-list-error {
+      color: #fca5a5;
+    }
   `,
 })
 export class HomeComponent {
   private readonly dados = inject(DadosService);
   private readonly categoriasApi = inject(CategoriasService);
   private readonly router = inject(Router);
+  private readonly tecnologiasService = inject(TecnologiasService);
 
   readonly termoBusca = signal('');
   readonly categorias = toSignal(this.dados.categorias$, {
     initialValue: this.dados.getCategorias(),
   });
-  private readonly tecnologias = toSignal(this.dados.tecnologias$, {
+  private readonly tecnologiasLocais = toSignal(this.dados.tecnologias$, {
     initialValue: this.dados.getTecnologias(),
   });
-  readonly categoriasDestaque = computed(() => this.categorias().slice(0, 4));
-  readonly tecnologiasPopulares = computed(() =>
-    this.tecnologias().filter((tecnologia) => tecnologia.popular),
+  readonly estadoPopulares = toSignal(
+    this.carregarEstado(this.tecnologiasService.listarPopulares()),
+    { initialValue: LISTA_CARREGANDO },
   );
+  readonly estadoRecentes = toSignal(
+    this.carregarEstado(this.tecnologiasService.listarRecentes()),
+    { initialValue: LISTA_CARREGANDO },
+  );
+  readonly categoriasDestaque = computed(() => this.categorias().slice(0, 4));
   readonly categoriasComTecnologias = computed(() =>
     this.categorias().map((categoria) => ({
       categoria,
-      tecnologias: this.tecnologias().filter((tecnologia) =>
+      tecnologias: this.tecnologiasLocais().filter((tecnologia) =>
         this.dados.tecnologiaPertenceACategoria(tecnologia, categoria),
       ),
     })),
   );
 
   constructor() {
-    // As categorias vêm da API; o resultado chega ao DadosService.categorias$.
     void this.categoriasApi.carregar();
+  }
+
+  private carregarEstado(requisicao: Observable<Tecnologia[]>): Observable<EstadoListaTecnologias> {
+    return requisicao.pipe(
+      map((tecnologias): EstadoListaTecnologias => ({ tipo: 'carregado', tecnologias })),
+      startWith(LISTA_CARREGANDO),
+      catchError(() => of(LISTA_COM_ERRO)),
+    );
   }
 
   atualizarTermo(event: Event): void {
