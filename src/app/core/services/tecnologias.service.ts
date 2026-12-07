@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import {
@@ -40,30 +40,22 @@ export class TecnologiasService {
     return this.http.get<TecnologiaDetalhada>(`${this.endpoint}/slug/${encodeURIComponent(slug)}`);
   }
 
-  criar(dados: DadosTecnologia, headers: HttpHeaders): Observable<Tecnologia> {
+  criar(dados: DadosTecnologia): Observable<Tecnologia> {
     return this.http
-      .post<TecnologiaComCategoria>(this.endpoint, dados, {
-        headers,
-      })
+      .post<TecnologiaComCategoria>(this.endpoint, dados)
       .pipe(map((tecnologia) => this.adaptar(tecnologia)));
   }
 
-  atualizar(
-    id: string,
-    dados: Partial<DadosTecnologia>,
-    headers: HttpHeaders,
-  ): Observable<Tecnologia> {
+  atualizar(id: string, dados: Partial<DadosTecnologia>): Observable<Tecnologia> {
     return this.http
-      .patch<TecnologiaComCategoria>(`${this.endpoint}/${encodeURIComponent(id)}`, dados, {
-        headers,
-      })
+      .patch<TecnologiaComCategoria>(`${this.endpoint}/${encodeURIComponent(id)}`, dados)
       .pipe(map((tecnologia) => this.adaptar(tecnologia)));
   }
 
-  excluir(id: string, headers: HttpHeaders): Observable<{ mensagem: string }> {
-    return this.http.delete<{ mensagem: string }>(`${this.endpoint}/${encodeURIComponent(id)}`, {
-      headers,
-    });
+  excluir(id: string): Observable<{ mensagem: string }> {
+    return this.http.delete<{ mensagem: string }>(
+      `${this.endpoint}/${encodeURIComponent(id)}`,
+    );
   }
 
   private adaptar(tecnologia: TecnologiaComCategoria): Tecnologia {

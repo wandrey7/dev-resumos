@@ -1729,11 +1729,11 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     try {
       if (id) {
         await firstValueFrom(
-          this.tecnologiasService.atualizar(id, dados, this.authService.cabecalhosAutenticacao),
+          this.tecnologiasService.atualizar(id, dados),
         );
       } else {
         await firstValueFrom(
-          this.tecnologiasService.criar(dados, this.authService.cabecalhosAutenticacao),
+          this.tecnologiasService.criar(dados),
         );
       }
       await this.carregarTecnologias();
@@ -1801,15 +1801,11 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     try {
       if (id) {
         await firstValueFrom(
-          this.conteudosService.atualizar(
-            id,
-            dados,
-            this.authService.cabecalhosAutenticacao,
-          ),
+          this.conteudosService.atualizar(id, dados),
         );
       } else {
         await firstValueFrom(
-          this.conteudosService.criar(dados, this.authService.cabecalhosAutenticacao),
+          this.conteudosService.criar(dados),
         );
       }
       await this.carregarConteudos();
@@ -1846,15 +1842,11 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     try {
       if (id) {
         await firstValueFrom(
-          this.exemplosService.atualizar(
-            id,
-            dados,
-            this.authService.cabecalhosAutenticacao,
-          ),
+          this.exemplosService.atualizar(id, dados),
         );
       } else {
         await firstValueFrom(
-          this.exemplosService.criar(dados, this.authService.cabecalhosAutenticacao),
+          this.exemplosService.criar(dados),
         );
       }
       await this.carregarExemplos();
@@ -1948,7 +1940,7 @@ export class AdminComponent implements AfterViewChecked, OnInit {
     try {
       if (tipo === 'tecnologia') {
         await firstValueFrom(
-          this.tecnologiasService.excluir(id, this.authService.cabecalhosAutenticacao),
+          this.tecnologiasService.excluir(id),
         );
         await this.carregarTecnologias();
         await this.carregarConteudos();
@@ -1957,13 +1949,13 @@ export class AdminComponent implements AfterViewChecked, OnInit {
         await this.categoriasService.excluir(id);
       } else if (tipo === 'conteudo') {
         await firstValueFrom(
-          this.conteudosService.excluir(id, this.authService.cabecalhosAutenticacao),
+          this.conteudosService.excluir(id),
         );
         await this.carregarConteudos();
         await this.carregarExemplos();
       } else if (tipo === 'exemplo') {
         await firstValueFrom(
-          this.exemplosService.excluir(id, this.authService.cabecalhosAutenticacao),
+          this.exemplosService.excluir(id),
         );
         await this.carregarExemplos();
       } else {

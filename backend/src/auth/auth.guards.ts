@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Perfil, Usuario } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NOME_COOKIE_SESSAO, lerCookie } from './cookie';
 
 export type UsuarioPublico = Omit<Usuario, 'senhaHash' | 'tokenVersion'>;
 
@@ -49,7 +50,7 @@ export class JwtAuthGuard implements CanActivate {
     const cabecalho = req.headers.authorization;
     const token = cabecalho?.startsWith('Bearer ')
       ? cabecalho.slice(7)
-      : undefined;
+      : lerCookie(req.headers.cookie, NOME_COOKIE_SESSAO);
 
     if (!token) {
       throw new UnauthorizedException('Token de acesso ausente.');

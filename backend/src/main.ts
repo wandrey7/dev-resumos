@@ -16,7 +16,8 @@ async function bootstrap() {
   if (origins.length === 0) {
     throw new Error('CORS_ORIGIN deve conter ao menos uma origem válida.');
   }
-  app.enableCors({ origin: origins });
+  // credentials: o navegador precisa enviar e receber o cookie httpOnly da sessão.
+  app.enableCors({ origin: origins, credentials: true });
 
   const portRaw = process.env.PORT;
   const port = Number(portRaw);

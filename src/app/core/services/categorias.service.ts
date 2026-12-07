@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Categoria } from '../models/models';
-import { API_URL, AuthService } from './auth.service';
+import { API_URL } from './api-url';
 import { DadosService } from './dados.service';
 
 export interface DadosCategoria {
@@ -61,7 +61,6 @@ function ordenar(categorias: Categoria[]): Categoria[] {
 @Injectable({ providedIn: 'root' })
 export class CategoriasService {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(AuthService);
   private readonly dados = inject(DadosService);
 
   private readonly _categorias = signal<Categoria[]>([]);
@@ -114,9 +113,7 @@ export class CategoriasService {
   async criar(dados: DadosCategoria): Promise<Categoria> {
     try {
       const criada = await firstValueFrom(
-        this.http.post<Categoria>(`${API_URL}/categorias`, dados, {
-          headers: this.auth.cabecalhosAutenticados(),
-        }),
+        this.http.post<Categoria>(`${API_URL}/categorias`, dados),
       );
       this.publicar([...this._categorias(), criada]);
       return criada;
@@ -128,9 +125,10 @@ export class CategoriasService {
   async atualizar(id: string, dados: Partial<DadosCategoria>): Promise<Categoria> {
     try {
       const atualizada = await firstValueFrom(
-        this.http.patch<Categoria>(`${API_URL}/categorias/${encodeURIComponent(id)}`, dados, {
-          headers: this.auth.cabecalhosAutenticados(),
-        }),
+        this.http.patch<Categoria>(
+          `${API_URL}/categorias/${encodeURIComponent(id)}`,
+          dados,
+        ),
       );
       this.publicar(this._categorias().map((item) => (item.id === id ? atualizada : item)));
       this.dados.atualizarCategoriaNasTecnologias(atualizada);
@@ -143,9 +141,7 @@ export class CategoriasService {
   async excluir(id: string): Promise<void> {
     try {
       await firstValueFrom(
-        this.http.delete(`${API_URL}/categorias/${encodeURIComponent(id)}`, {
-          headers: this.auth.cabecalhosAutenticados(),
-        }),
+        this.http.delete(`${API_URL}/categorias/${encodeURIComponent(id)}`),
       );
       this.publicar(this._categorias().filter((item) => item.id !== id));
     } catch (error) {

@@ -15,9 +15,12 @@ Once the server is running, open your browser and navigate to `http://localhost:
 ## Autenticação e usuários
 
 O login, cadastro, recuperação de senha e o CRUD de usuários usam a API NestJS
-em `backend/`. As senhas são armazenadas com hash bcrypt e o acesso é protegido
-por token JWT com expiração. O logout invalida o token no servidor: qualquer
-token emitido antes dele passa a responder `401`.
+em `backend/`. As senhas são armazenadas com hash bcrypt e a sessão usa um JWT
+com expiração guardado em cookie `httpOnly` (`devresumos_sessao`), que o
+JavaScript da página não consegue ler. O logout apaga o cookie e invalida o
+token no servidor: qualquer token emitido antes dele passa a responder `401`.
+O front chama a API com `withCredentials` e a API libera a origem com
+`credentials: true` (`backend/src/main.ts`).
 
 O administrador inicial é criado pelo seed a partir das variáveis
 `ADMIN_EMAIL` e `ADMIN_SENHA` (veja `backend/.env.example`). Não há credenciais

@@ -1,4 +1,3 @@
-import { HttpHeaders } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TestBed } from '@angular/core/testing';
@@ -42,7 +41,6 @@ describe('AdminComponent content and example API integration', () => {
     atualizar: Mock;
     excluir: Mock;
   };
-  const headers = new HttpHeaders({ Authorization: 'Bearer admin-token' });
   const tecnologia = {
     id: 'api-technology-id',
     nome: 'PostgreSQL Tech',
@@ -109,7 +107,6 @@ describe('AdminComponent content and example API integration', () => {
               perfil: 'admin',
               criadoEm: '2026-01-01',
             }),
-            cabecalhosAutenticacao: headers,
             ehAdmin: true,
             getUsuarios: vi.fn().mockResolvedValue([]),
             logout: vi.fn().mockResolvedValue(undefined),
@@ -184,7 +181,6 @@ describe('AdminComponent content and example API integration', () => {
         texto: 'Texto explicativo',
         ordem: 0,
       },
-      headers,
     );
     expect(conteudosService.listar).toHaveBeenCalledTimes(2);
     expect(component.mensagemSucesso).toContain('adicionado com sucesso');
@@ -220,7 +216,6 @@ describe('AdminComponent content and example API integration', () => {
         popular: true,
         recente: false,
       },
-      headers,
     );
     expect(component.mensagemSucesso).toContain('adicionada com sucesso');
   });
@@ -253,7 +248,6 @@ describe('AdminComponent content and example API integration', () => {
         explicacao: undefined,
         ordem: 0,
       },
-      headers,
     );
     expect(component.mensagemSucesso).toBe('');
     expect(component.mensagemErro).toContain('API recusou o exemplo');
@@ -270,7 +264,6 @@ describe('AdminComponent content and example API integration', () => {
     expect(conteudosService.atualizar).toHaveBeenCalledWith(
       conteudo.id,
       expect.objectContaining({ titulo: 'Conteúdo alterado' }),
-      headers,
     );
 
     component.abrirModalEdicaoExemplo(exemplo);
@@ -279,7 +272,6 @@ describe('AdminComponent content and example API integration', () => {
     expect(exemplosService.atualizar).toHaveBeenCalledWith(
       exemplo.id,
       expect.objectContaining({ ordem: 3 }),
-      headers,
     );
     expect(component.mensagemSucesso).toContain('atualizado com sucesso');
   });
@@ -292,7 +284,7 @@ describe('AdminComponent content and example API integration', () => {
 
     await component.executarExclusao();
 
-    expect(conteudosService.excluir).toHaveBeenCalledWith(conteudo.id, headers);
+    expect(conteudosService.excluir).toHaveBeenCalledWith(conteudo.id);
     expect(conteudosService.listar).toHaveBeenCalledTimes(2);
     expect(exemplosService.listar).toHaveBeenCalledTimes(2);
     expect(component.mensagemSucesso).toContain('excluído com sucesso');
