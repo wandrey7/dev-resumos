@@ -16,7 +16,8 @@ Once the server is running, open your browser and navigate to `http://localhost:
 
 O login, cadastro, recuperação de senha e o CRUD de usuários usam a API NestJS
 em `backend/`. As senhas são armazenadas com hash bcrypt e o acesso é protegido
-por token JWT com expiração.
+por token JWT com expiração. O logout invalida o token no servidor: qualquer
+token emitido antes dele passa a responder `401`.
 
 O administrador inicial é criado pelo seed a partir das variáveis
 `ADMIN_EMAIL` e `ADMIN_SENHA` (veja `backend/.env.example`). Não há credenciais
@@ -31,14 +32,16 @@ npm run db:seed
 npm run start:dev
 ```
 
-Tecnologias e conteúdos ainda são armazenados localmente no navegador; contas
-de usuário e categorias são sincronizadas com o servidor.
+Contas, categorias, tecnologias, conteúdos e exemplos de código são
+sincronizados com a API NestJS. O painel administrativo usa os endpoints
+protegidos para criar, editar e excluir esses recursos; leituras públicas não
+exigem autenticação.
 
 ## Categorias
 
 As telas `/categorias` e `/categorias/:slug` e a seção Categorias do painel
-admin usam a API (`backend/src/categorias`). As categorias iniciais vêm do
-seed (`npm run db:seed`).
+admin usam a API (`backend/src/categorias`). As categorias iniciais vêm do seed
+(`npm run db:seed`), e tecnologias se relacionam com categorias por `categoriaId`.
 
 | Método   | Rota                         | Acesso  | Observações                                    |
 | -------- | ---------------------------- | ------- | ---------------------------------------------- |
@@ -55,12 +58,16 @@ Rotas de escrita retornam `401` sem token e `403` sem perfil `admin`. Nome
 ## Consulta de tecnologias
 
 Os cartões da página inicial abrem `/tecnologia/:slug`, com os resumos e
-exemplos cadastrados. Os resultados da pesquisa também podem abrir um assunto
-diretamente usando `/tecnologia/:slug#slug-do-assunto`.
-Os guias começam pela estrutura básica e incluem exemplos. Além dos conteúdos
-originais, estão disponíveis TypeScript, C, C++, C#, Go, PHP, Ruby e Kotlin.
-Os novos guias são adicionados uma vez aos dados locais existentes sem
-sobrescrever tecnologias ou assuntos personalizados.
+exemplos cadastrados na API. As seções de tecnologias populares, recentes e o
+agrupamento por categoria da home, além da lista e do detalhe de categorias,
+usam a API.
+Os resultados da pesquisa podem abrir uma tecnologia ou assunto diretamente
+usando `/tecnologia/:slug#slug-do-assunto`.
+
+Tecnologias, conteúdos e exemplos de código são relacionados em cascata:
+conteúdos pertencem a uma tecnologia e exemplos pertencem a um conteúdo.
+Excluir uma tecnologia ou conteúdo também exclui os registros dependentes;
+categorias vinculadas a tecnologias não podem ser excluídas.
 
 ## Code scaffolding
 

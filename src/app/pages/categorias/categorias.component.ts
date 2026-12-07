@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Categoria } from '../../core/models/models';
+import { catchError, of } from 'rxjs';
+import { Categoria, Tecnologia } from '../../core/models/models';
 import { CategoriasService } from '../../core/services/categorias.service';
-import { DadosService } from '../../core/services/dados.service';
+import { TecnologiasService } from '../../core/services/tecnologias.service';
 import { CardCategoriaComponent } from '../../shared/card-categoria/card-categoria.component';
 import { CardTecnologiaComponent } from '../../shared/card-tecnologia/card-tecnologia.component';
 
@@ -61,7 +62,12 @@ type EstadoDetalhe = 'carregando' | 'ok' | 'nao-encontrada' | 'erro';
                   </div>
                 </div>
 
-                @if (tecnologiasDaCategoria().length) {
+                @if (tecnologiasIndisponiveis()) {
+                  <div class="empty-state-box" role="alert">
+                    <h3 class="empty-title">Não foi possível carregar as tecnologias</h3>
+                    <p class="empty-text">Recarregue a página para tentar novamente.</p>
+                  </div>
+                } @else if (tecnologiasDaCategoria().length) {
                   <div class="tech-grid">
                     @for (tecnologia of tecnologiasDaCategoria(); track tecnologia.id) {
                       <app-card-tecnologia [tecnologia]="tecnologia" />
@@ -90,6 +96,11 @@ type EstadoDetalhe = 'carregando' | 'ok' | 'nao-encontrada' | 'erro';
             <p class="form-alert-error" role="alert">
               Não foi possível atualizar a lista. {{ mensagem }}
               <button type="button" class="btn-ghost-sm" (click)="tentarNovamente()">Tentar novamente</button>
+            </p>
+          }
+          @if (tecnologiasIndisponiveis()) {
+            <p class="form-alert-error" role="alert">
+              Não foi possível carregar a contagem de tecnologias por categoria.
             </p>
           }
           <div class="cat-grid main-categories-grid">
@@ -171,14 +182,16 @@ type EstadoDetalhe = 'carregando' | 'ok' | 'nao-encontrada' | 'erro';
   `,
 })
 export class CategoriasComponent {
-  private readonly dados = inject(DadosService);
   private readonly api = inject(CategoriasService);
+  private readonly tecnologiasApi = inject(TecnologiasService);
   private readonly route = inject(ActivatedRoute);
   private requisicao = 0;
 
-  private readonly tecnologias = toSignal(this.dados.tecnologias$, {
-    initialValue: this.dados.getTecnologias(),
-  });
+  /** `null` quando a API falhou: a tela mostra o aviso em vez de "nenhuma tecnologia". */
+  private readonly tecnologias = toSignal(
+    this.tecnologiasApi.listar().pipe(catchError(() => of(null))),
+    { initialValue: [] as Tecnologia[] | null },
+  );
 
   readonly slug = signal<string | null>(this.route.snapshot.paramMap.get('slug'));
 
@@ -191,12 +204,12 @@ export class CategoriasComponent {
   readonly categoriaSelecionada = signal<Categoria | null>(null);
   readonly estadoDetalhe = signal<EstadoDetalhe>('carregando');
   readonly erroTela = signal('');
+  readonly tecnologiasIndisponiveis = computed(() => this.tecnologias() === null);
   readonly tecnologiasDaCategoria = computed(() => {
     const categoria = this.categoriaSelecionada();
+    const tecnologias = this.tecnologias() ?? [];
     return categoria
-      ? this.tecnologias().filter((tecnologia) =>
-          this.dados.tecnologiaPertenceACategoria(tecnologia, categoria),
-        )
+      ? tecnologias.filter((tecnologia) => tecnologia.categoriaId === categoria.id)
       : [];
   });
 
@@ -208,8 +221,8 @@ export class CategoriasComponent {
   }
 
   contarTecnologias(categoria: Categoria): number {
-    return this.tecnologias().filter((tecnologia) =>
-      this.dados.tecnologiaPertenceACategoria(tecnologia, categoria),
+    return (this.tecnologias() ?? []).filter(
+      (tecnologia) => tecnologia.categoriaId === categoria.id,
     ).length;
   }
 
