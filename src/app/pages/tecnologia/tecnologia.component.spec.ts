@@ -1,73 +1,116 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TecnologiaDetalhada } from '../../core/models/models';
+import { API_URL } from '../../core/services/api-url';
 import { routes } from '../../app.routes';
-import { DadosService } from '../../core/services/dados.service';
-import { HomeComponent } from '../home/home.component';
 import { TecnologiaComponent } from './tecnologia.component';
+
+const TECNOLOGIA: TecnologiaDetalhada = {
+  id: 'tec-java',
+  nome: 'Java',
+  slug: 'java',
+  descricao: 'Linguagem orientada a objetos.',
+  resumo: 'Resumo de Java.',
+  versao: '21',
+  categoriaId: 'cat-linguagens',
+  categoria: {
+    id: 'cat-linguagens',
+    nome: 'Linguagens',
+    slug: 'linguagens',
+    descricao: 'Linguagens de programação.',
+  },
+  popular: true,
+  recente: false,
+  conteudos: [
+    {
+      id: 'cnt-arraylist',
+      tecnologiaId: 'tec-java',
+      titulo: 'ArrayList',
+      slug: 'arraylist',
+      texto: 'Lista dinâmica da API de coleções.',
+      ordem: 1,
+      exemplos: [
+        {
+          id: 'ex-arraylist',
+          conteudoId: 'cnt-arraylist',
+          titulo: 'Criando um ArrayList',
+          linguagem: 'java',
+          codigo: 'ArrayList<String> nomes = new ArrayList<>();',
+        },
+      ],
+    },
+  ],
+};
 
 describe('TecnologiaComponent', () => {
   let harness: RouterTestingHarness;
+  let http: HttpTestingController;
 
   beforeEach(async () => {
-    localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' }))],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
+      ],
     });
     harness = await RouterTestingHarness.create();
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('abre um cartão popular e mostra os assuntos e exemplos da tecnologia', async () => {
-    await harness.navigateByUrl('/', HomeComponent);
-    const link = harness.routeNativeElement?.querySelector('a[href="/tecnologia/java"]') as HTMLAnchorElement;
-    expect(link).toBeTruthy();
-    link.click();
-    await harness.fixture.whenStable();
+  afterEach(() => http.verify());
+
+  it('loads the technology from its slug and renders its category, content, and examples', async () => {
+    await harness.navigateByUrl('/tecnologia/java#arraylist', TecnologiaComponent);
+    expect(harness.routeNativeElement?.textContent).toContain('Carregando tecnologia');
+
+    const request = http.expectOne(`${API_URL}/tecnologias/slug/java`);
+    expect(request.request.method).toBe('GET');
+    request.flush(TECNOLOGIA);
     harness.detectChanges();
 
-    expect(TestBed.inject(Router).url).toBe('/tecnologia/java');
     const pagina = harness.routeNativeElement as HTMLElement;
     expect(pagina.querySelector('h1')?.textContent).toBe('Java');
-    expect(pagina.querySelector('article h3')?.textContent).toBe('Classe e método principal');
-    expect(pagina.querySelector('article code')?.textContent).toContain('public static void main');
-    expect(pagina.querySelector('#arraylist')?.textContent).toContain('Criando um ArrayList');
+    expect(pagina.textContent).toContain('Linguagens');
+    expect(pagina.textContent).toContain('Versão: 21');
+    expect(pagina.textContent).toContain('Resumo de Java.');
+    expect(pagina.querySelector('.content-menu a')?.getAttribute('href')).toBe('#arraylist');
     expect(pagina.querySelector('#arraylist code')?.textContent).toContain('ArrayList<String>');
-    expect(pagina.textContent).not.toContain('INNER JOIN');
   });
 
-  it('mostra o assunto indicado pela âncora e acompanha alterações dos dados e da rota', async () => {
-    await harness.navigateByUrl('/tecnologia/java#ordenacao', TecnologiaComponent);
-    expect(TestBed.inject(Router).url).toBe('/tecnologia/java#ordenacao');
-    expect(harness.routeNativeElement?.querySelector('#ordenacao')?.textContent).toContain('Collections.sort');
-
-    const dados = TestBed.inject(DadosService);
-    dados.excluirConteudo('c-java-arraylist');
-    harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('#arraylist')).toBeNull();
-
-    await harness.navigateByUrl('/tecnologia/html', TecnologiaComponent);
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('HTML');
-    expect(harness.routeNativeElement?.querySelector('#formularios code')?.textContent).toContain('<input');
-    expect(harness.routeNativeElement?.querySelector('#formularios code input')).toBeNull();
-  });
-
-  it('informa quando a tecnologia não existe ou ainda não tem conteúdo', async () => {
+  it('shows a not-found state for a missing technology', async () => {
     await harness.navigateByUrl('/tecnologia/inexistente', TecnologiaComponent);
-    expect(harness.routeNativeElement?.textContent).toContain('Tecnologia não encontrada');
+    http
+      .expectOne(`${API_URL}/tecnologias/slug/inexistente`)
+      .flush(
+        { message: 'A tecnologia selecionada não foi encontrada.' },
+        { status: 404, statusText: 'Not Found' },
+      );
+    harness.detectChanges();
 
-    const dados = TestBed.inject(DadosService);
-    for (const conteudo of dados.getConteudosByTecnologiaId('t-html')) {
-      dados.excluirConteudo(conteudo.id);
-    }
-    await harness.navigateByUrl('/tecnologia/html', TecnologiaComponent);
-    expect(harness.routeNativeElement?.textContent).toContain('Ainda não há resumos cadastrados');
+    expect(harness.routeNativeElement?.textContent).toContain('Tecnologia não encontrada');
   });
 
-  it('abre uma linguagem adicionada com seu guia introdutório', async () => {
-    await harness.navigateByUrl('/tecnologia/go', TecnologiaComponent);
-    const pagina = harness.routeNativeElement as HTMLElement;
-    expect(pagina.querySelector('h1')?.textContent).toBe('Go');
-    expect(pagina.querySelector('article h3')?.textContent).toBe('Pacote e função principal');
-    expect(pagina.querySelector('article code')?.textContent).toContain('func main()');
+  it('shows a communication error when the API is unavailable', async () => {
+    await harness.navigateByUrl('/tecnologia/java', TecnologiaComponent);
+    http
+      .expectOne(`${API_URL}/tecnologias/slug/java`)
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    harness.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Não foi possível carregar a tecnologia',
+    );
+  });
+
+  it('shows an empty state when a technology has no content', async () => {
+    await harness.navigateByUrl('/tecnologia/java', TecnologiaComponent);
+    http.expectOne(`${API_URL}/tecnologias/slug/java`).flush({ ...TECNOLOGIA, conteudos: [] });
+    harness.detectChanges();
+
+    expect(harness.routeNativeElement?.textContent).toContain('Ainda não há resumos cadastrados');
   });
 });

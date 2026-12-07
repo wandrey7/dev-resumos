@@ -80,12 +80,14 @@ model ExemploCodigo {
 }
 
 model Usuario {
-  id        String   @id @default(uuid())
-  nome      String
-  email     String   @unique
-  perfil    Perfil   @default(usuario)
-  senhaHash String   @map("senha_hash")
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id           String   @id @default(uuid())
+  nome         String
+  email        String   @unique
+  perfil       Perfil   @default(usuario)
+  senhaHash    String   @map("senha_hash")
+  /// Incrementado no logout: tokens com versão anterior deixam de valer.
+  tokenVersion Int      @default(0) @map("token_version")
+  criadoEm     DateTime @default(now()) @map("criado_em")
 
   @@map("usuarios")
 }

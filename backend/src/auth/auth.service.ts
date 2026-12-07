@@ -56,11 +56,19 @@ export class AuthService {
       throw new UnauthorizedException('E-mail ou senha inválidos');
     }
 
-    const access_token = await this.jwt.signAsync({ sub: usuario.id });
+    const access_token = await this.jwt.signAsync({
+      sub: usuario.id,
+      ver: usuario.tokenVersion,
+    });
     return { access_token, usuario: usuarioPublico(usuario) };
   }
 
-  logout(): { mensagem: string } {
+  async logout(usuarioId: string): Promise<{ mensagem: string }> {
+    // Incrementa a versão: qualquer token emitido antes deste logout deixa de valer.
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { tokenVersion: { increment: 1 } },
+    });
     return { mensagem: 'Sessão encerrada com sucesso.' };
   }
 
