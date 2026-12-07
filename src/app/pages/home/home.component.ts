@@ -129,24 +129,33 @@ const LISTA_COM_ERRO: EstadoListaTecnologias = { tipo: 'erro' };
           </div>
           <a routerLink="/categorias" class="link-more">Todas as categorias →</a>
         </div>
-        <div class="cat-grid">
+        @let catalogo = estadoCatalogo();
+        @if (catalogo.tipo === 'carregando') {
+          <p class="home-list-state" role="status">Carregando tecnologias por categoria...</p>
+        } @else if (catalogo.tipo === 'erro') {
+          <p class="home-list-state home-list-error" role="alert">
+            Não foi possível carregar as tecnologias por categoria. Tente novamente mais tarde.
+          </p>
+        } @else {
+          <div class="cat-grid">
+            @for (grupo of categoriasComTecnologias(); track grupo.categoria.id) {
+              <app-card-categoria
+                [categoria]="grupo.categoria"
+                [quantidadeTecnologias]="grupo.tecnologias.length"
+              />
+            }
+          </div>
           @for (grupo of categoriasComTecnologias(); track grupo.categoria.id) {
-            <app-card-categoria
-              [categoria]="grupo.categoria"
-              [quantidadeTecnologias]="grupo.tecnologias.length"
-            />
-          }
-        </div>
-        @for (grupo of categoriasComTecnologias(); track grupo.categoria.id) {
-          @if (grupo.tecnologias.length) {
-            <div class="tecnologias-categoria" [attr.data-categoria]="grupo.categoria.slug">
-              <h3 class="tecnologias-categoria-titulo">{{ grupo.categoria.nome }}</h3>
-              <div class="tech-grid">
-                @for (tecnologia of grupo.tecnologias; track tecnologia.id) {
-                  <app-card-tecnologia [tecnologia]="tecnologia" />
-                }
+            @if (grupo.tecnologias.length) {
+              <div class="tecnologias-categoria" [attr.data-categoria]="grupo.categoria.slug">
+                <h3 class="tecnologias-categoria-titulo">{{ grupo.categoria.nome }}</h3>
+                <div class="tech-grid">
+                  @for (tecnologia of grupo.tecnologias; track tecnologia.id) {
+                    <app-card-tecnologia [tecnologia]="tecnologia" />
+                  }
+                </div>
               </div>
-            </div>
+            }
           }
         }
       </section>
@@ -185,9 +194,6 @@ export class HomeComponent {
   readonly categorias = toSignal(this.dados.categorias$, {
     initialValue: this.dados.getCategorias(),
   });
-  private readonly tecnologiasLocais = toSignal(this.dados.tecnologias$, {
-    initialValue: this.dados.getTecnologias(),
-  });
   readonly estadoPopulares = toSignal(
     this.carregarEstado(this.tecnologiasService.listarPopulares()),
     { initialValue: LISTA_CARREGANDO },
@@ -196,15 +202,21 @@ export class HomeComponent {
     this.carregarEstado(this.tecnologiasService.listarRecentes()),
     { initialValue: LISTA_CARREGANDO },
   );
-  readonly categoriasDestaque = computed(() => this.categorias().slice(0, 4));
-  readonly categoriasComTecnologias = computed(() =>
-    this.categorias().map((categoria) => ({
-      categoria,
-      tecnologias: this.tecnologiasLocais().filter((tecnologia) =>
-        this.dados.tecnologiaPertenceACategoria(tecnologia, categoria),
-      ),
-    })),
+  readonly estadoCatalogo = toSignal(
+    this.carregarEstado(this.tecnologiasService.listar()),
+    { initialValue: LISTA_CARREGANDO },
   );
+  readonly categoriasDestaque = computed(() => this.categorias().slice(0, 4));
+  readonly categoriasComTecnologias = computed(() => {
+    const catalogo = this.estadoCatalogo();
+    const tecnologias = catalogo.tipo === 'carregado' ? catalogo.tecnologias : [];
+    return this.categorias().map((categoria) => ({
+      categoria,
+      tecnologias: tecnologias.filter(
+        (tecnologia) => tecnologia.categoriaId === categoria.id,
+      ),
+    }));
+  });
 
   constructor() {
     void this.categoriasApi.carregar();

@@ -16,7 +16,8 @@ Once the server is running, open your browser and navigate to `http://localhost:
 
 O login, cadastro, recuperação de senha e o CRUD de usuários usam a API NestJS
 em `backend/`. As senhas são armazenadas com hash bcrypt e o acesso é protegido
-por token JWT com expiração.
+por token JWT com expiração. O logout invalida o token no servidor: qualquer
+token emitido antes dele passa a responder `401`.
 
 O administrador inicial é criado pelo seed a partir das variáveis
 `ADMIN_EMAIL` e `ADMIN_SENHA` (veja `backend/.env.example`). Não há credenciais
@@ -57,9 +58,9 @@ Rotas de escrita retornam `401` sem token e `403` sem perfil `admin`. Nome
 ## Consulta de tecnologias
 
 Os cartões da página inicial abrem `/tecnologia/:slug`, com os resumos e
-exemplos cadastrados na API. As seções de tecnologias populares e recentes da
-home usam a API. O agrupamento legado por categoria continua usando o catálogo
-local do navegador, enquanto a lista e o detalhe das categorias usam a API.
+exemplos cadastrados na API. As seções de tecnologias populares, recentes e o
+agrupamento por categoria da home, além da lista e do detalhe de categorias,
+usam a API.
 Os resultados da pesquisa podem abrir uma tecnologia ou assunto diretamente
 usando `/tecnologia/:slug#slug-do-assunto`.
 

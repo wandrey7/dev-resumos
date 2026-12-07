@@ -23,8 +23,8 @@ export class AuthController {
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
-  logout() {
-    return this.auth.logout();
+  logout(@Req() req: RequisicaoAutenticada) {
+    return this.auth.logout(req.usuario.id);
   }
 
   @Get('me')

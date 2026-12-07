@@ -6,7 +6,6 @@ import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TecnologiaComCategoria, TecnologiaDetalhada } from '../../core/models/models';
 import { API_URL } from '../../core/services/api-url';
-import { DadosService } from '../../core/services/dados.service';
 import {
   categoriaApi,
   responderListaDeCategorias,
@@ -94,6 +93,7 @@ describe('HomeComponent', () => {
     await harness.navigateByUrl('/', HomeComponent);
     http.expectOne(`${API_URL}/tecnologias/populares`).flush([TECNOLOGIA_POPULAR]);
     http.expectOne(`${API_URL}/tecnologias/recentes`).flush([TECNOLOGIA_RECENTE]);
+    http.expectOne(`${API_URL}/tecnologias`).flush([TECNOLOGIA_POPULAR, TECNOLOGIA_RECENTE]);
     responderListaDeCategorias(http);
     await atualizar();
     harness.detectChanges();
@@ -120,6 +120,9 @@ describe('HomeComponent', () => {
     categoriaWeb.click();
     await harness.fixture.whenStable();
     http.expectOne(urlCategoriaPorSlug('web')).flush(categoriaApi('web'));
+    http
+      .expectOne(`${API_URL}/tecnologias`)
+      .flush([TECNOLOGIA_POPULAR, TECNOLOGIA_RECENTE]);
     await atualizar();
 
     const html = harness.routeNativeElement?.querySelector(
@@ -142,6 +145,7 @@ describe('HomeComponent', () => {
 
     http.expectOne(`${API_URL}/tecnologias/populares`).flush([]);
     http.expectOne(`${API_URL}/tecnologias/recentes`).flush([]);
+    http.expectOne(`${API_URL}/tecnologias`).flush([]);
     responderListaDeCategorias(http);
     await atualizar();
     harness.detectChanges();
@@ -162,6 +166,9 @@ describe('HomeComponent', () => {
     http
       .expectOne(`${API_URL}/tecnologias/recentes`)
       .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    http
+      .expectOne(`${API_URL}/tecnologias`)
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
     responderListaDeCategorias(http);
     await atualizar();
     harness.detectChanges();
@@ -174,33 +181,19 @@ describe('HomeComponent', () => {
     );
   });
 
-  it('exibe as tecnologias locais agrupadas sob categorias carregadas da API', async () => {
+  it('agrupa as tecnologias da API sob suas categorias', async () => {
     const pagina = await carregarHome();
-    const dados = TestBed.inject(DadosService);
 
-    for (const categoria of dados.getCategorias()) {
-      const grupo = pagina.querySelector(`[data-categoria="${categoria.slug}"]`);
-      const tecnologias = dados.getTecnologiasByCategoria(categoria);
-      if (!tecnologias.length) {
-        expect(grupo).toBeNull();
-        continue;
-      }
-      expect(grupo?.querySelectorAll('app-card-tecnologia')).toHaveLength(tecnologias.length);
-      for (const tecnologia of tecnologias) {
-        expect(grupo?.querySelector(`a[href="/tecnologia/${tecnologia.slug}"]`)).not.toBeNull();
-      }
-    }
-
-    dados.salvarTecnologia({
-      nome: 'Exemplo',
-      categoriaId: 'c-web',
-      popular: false,
-      recente: false,
-    });
-    harness.detectChanges();
     expect(
-      pagina.querySelector('[data-categoria="web"] a[href="/tecnologia/exemplo"]'),
+      pagina.querySelectorAll('[data-categoria="linguagens"] app-card-tecnologia'),
+    ).toHaveLength(1);
+    expect(
+      pagina.querySelector('[data-categoria="linguagens"] a[href="/tecnologia/java"]'),
     ).not.toBeNull();
+    expect(
+      pagina.querySelector('[data-categoria="web"] a[href="/tecnologia/html"]'),
+    ).not.toBeNull();
+    expect(pagina.querySelector('[data-categoria="banco-de-dados"]')).toBeNull();
   });
 
   it('mostra as tecnologias e categorias na página inicial', async () => {

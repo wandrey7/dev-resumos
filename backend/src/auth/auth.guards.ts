@@ -11,7 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Perfil, Usuario } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type UsuarioPublico = Omit<Usuario, 'senhaHash'>;
+export type UsuarioPublico = Omit<Usuario, 'senhaHash' | 'tokenVersion'>;
 
 export function usuarioPublico(usuario: Usuario): UsuarioPublico {
   return {
@@ -30,6 +30,8 @@ interface Requisicao {
 
 interface TokenPayload {
   sub: string;
+  /** Versão do token; ausente em tokens emitidos antes do controle de logout. */
+  ver?: number;
 }
 
 export const PERFIS_KEY = 'perfis';
@@ -65,6 +67,11 @@ export class JwtAuthGuard implements CanActivate {
     });
     if (!usuario) {
       throw new UnauthorizedException('Sessão expirada. Faça login novamente.');
+    }
+    if ((payload.ver ?? 0) !== (usuario.tokenVersion ?? 0)) {
+      throw new UnauthorizedException(
+        'Sessão encerrada. Faça login novamente.',
+      );
     }
 
     req.usuario = usuarioPublico(usuario);
