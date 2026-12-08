@@ -22,6 +22,7 @@ import {
   timer,
 } from 'rxjs';
 import { ResultadoPesquisa } from '../../core/models/models';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { MIN_CARACTERES_BUSCA, PesquisaService } from '../../core/services/pesquisa.service';
 import { DestacarTermoPipe } from '../../shared/pipes/destacar-termo.pipe';
 
@@ -159,13 +160,29 @@ type EstadoPesquisa =
                       <ul class="arvore-assuntos">
                         @for (assunto of grupo.assuntos; track assunto.conteudoId) {
                           <li class="arvore-assunto">
-                            <a
-                              class="arvore-assunto-link"
-                              [routerLink]="['/tecnologia', grupo.slug]"
-                              [fragment]="assunto.slug"
-                            >
-                              <ng-container *ngTemplateOutlet="realce; context: { $implicit: assunto.titulo }" />
-                            </a>
+                            <div class="arvore-assunto-topo">
+                              <a
+                                class="arvore-assunto-link"
+                                [routerLink]="['/tecnologia', grupo.slug]"
+                                [fragment]="assunto.slug"
+                              >
+                                <ng-container *ngTemplateOutlet="realce; context: { $implicit: assunto.titulo }" />
+                              </a>
+                              <button
+                                type="button"
+                                class="btn-favorito-mini"
+                                [class.ativo]="ehFavorito(assunto.conteudoId)"
+                                [attr.aria-pressed]="ehFavorito(assunto.conteudoId)"
+                                [attr.aria-label]="
+                                  ehFavorito(assunto.conteudoId)
+                                    ? 'Remover dos favoritos: ' + assunto.titulo
+                                    : 'Favoritar: ' + assunto.titulo
+                                "
+                                (click)="alternarFavorito(assunto.conteudoId)"
+                              >
+                                <span aria-hidden="true">{{ ehFavorito(assunto.conteudoId) ? '★' : '☆' }}</span>
+                              </button>
+                            </div>
 
                             @if (assunto.topicos.length > 0) {
                               <ul class="arvore-topicos">
@@ -195,11 +212,42 @@ type EstadoPesquisa =
       </div>
     </section>
   `,
+  styles: `
+    .arvore-assunto-topo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn-favorito-mini {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.85rem;
+      height: 1.85rem;
+      padding: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .btn-favorito-mini:hover,
+    .btn-favorito-mini.ativo {
+      color: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+  `,
 })
 export class PesquisaComponent {
   private readonly rota = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly pesquisaService = inject(PesquisaService);
+  private readonly favoritosService = inject(FavoritosService);
 
   protected readonly minCaracteres = MIN_CARACTERES_BUSCA;
   protected readonly sugestoes = ['ArrayList', 'Ordenação', 'JOIN'];
@@ -271,6 +319,20 @@ export class PesquisaComponent {
     this.texto.set('');
     this.atualizarUrl('');
     this.campoBusca()?.nativeElement.focus();
+  }
+
+  protected ehFavorito(conteudoId: string): boolean {
+    return this.favoritosService.ehFavorito(conteudoId);
+  }
+
+  protected alternarFavorito(conteudoId: string): void {
+    // Sem sessão o service já redireciona para /login.
+    const erro = () => undefined;
+    if (this.favoritosService.ehFavorito(conteudoId)) {
+      this.favoritosService.remover(conteudoId).subscribe({ error: erro });
+    } else {
+      this.favoritosService.favoritar(conteudoId).subscribe({ error: erro });
+    }
   }
 
   private atualizarUrl(termo: string): void {

@@ -9,7 +9,8 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  const origins = config.getOrThrow<string>('CORS_ORIGIN')
+  const origins = config
+    .getOrThrow<string>('CORS_ORIGIN')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);

@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { PesquisaComponent } from './pesquisa.component';
 import { API_URL } from '../../core/services/api-url';
+import { FavoritosService } from '../../core/services/favoritos.service';
 
 const response = {
   termo: 'ArrayList',
@@ -127,8 +128,7 @@ describe('PesquisaComponent', () => {
     expect(link.textContent?.trim()).toBe('Ordenação');
   });
 
-  it('mostra o estado vazio para uma resposta sem resultados', async () => {
-    await harness.navigateByUrl('/pesquisa?q=zz', PesquisaComponent);
+  it('mostra o estado vazio para uma resposta sem resultados', async () => {    await harness.navigateByUrl('/pesquisa?q=zz', PesquisaComponent);
     await esperarDebounce();
     http.expectOne(`${API_URL}/pesquisa?q=zz`).flush({
       termo: 'zz',
@@ -159,5 +159,45 @@ describe('PesquisaComponent', () => {
 
     expect(tela().textContent).toContain('Não foi possível realizar a pesquisa.');
     expect(tela().textContent).toContain('Serviço de pesquisa indisponível.');
+  });
+
+  it('favorita um assunto encontrado pela pesquisa', async () => {
+    TestBed.inject(FavoritosService).listar().subscribe();
+    http.expectOne(`${API_URL}/favoritos`).flush([]);
+
+    await harness.navigateByUrl('/pesquisa?q=ArrayList', PesquisaComponent);
+    await esperarDebounce();
+    http.expectOne(`${API_URL}/pesquisa?q=ArrayList`).flush(response);
+    harness.detectChanges();
+
+    const estrela = tela().querySelector('.btn-favorito-mini') as HTMLButtonElement;
+    expect(estrela.getAttribute('aria-pressed')).toBe('false');
+
+    estrela.click();
+    const req = http.expectOne(`${API_URL}/favoritos/pg-arraylist-id`);
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      id: 'fav-1',
+      usuarioId: 'usr-1',
+      conteudoId: 'pg-arraylist-id',
+      criadoEm: '2026-01-01T00:00:00.000Z',
+      conteudo: {
+        id: 'pg-arraylist-id',
+        tecnologiaId: 'pg-java-id',
+        titulo: 'ArrayList',
+        slug: 'arraylist',
+        texto: 'Lista dinâmica.',
+        ordem: 1,
+        tecnologia: {
+          id: 'pg-java-id',
+          nome: 'Java',
+          slug: 'java',
+          descricao: 'Linguagem orientada a objetos.',
+        },
+      },
+    });
+    harness.detectChanges();
+
+    expect(estrela.getAttribute('aria-pressed')).toBe('true');
   });
 });

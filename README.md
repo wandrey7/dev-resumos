@@ -77,6 +77,21 @@ conteúdos pertencem a uma tecnologia e exemplos pertencem a um conteúdo.
 Excluir uma tecnologia ou conteúdo também exclui os registros dependentes;
 categorias vinculadas a tecnologias não podem ser excluídas.
 
+## Favoritos
+
+A página `/favoritos` e a estrela dos conteúdos (na tela de tecnologia e nos
+resultados da pesquisa) usam a API de favoritos. Cada favorito liga o usuário
+logado a um conteúdo, com chave única por par: favoritar de novo é idempotente.
+Os registros dependem de usuário e conteúdo com exclusão em cascata.
+
+| Método   | Rota                          | Acesso    | Observações                                          |
+| -------- | ----------------------------- | --------- | ---------------------------------------------------- |
+| `GET`    | `/api/favoritos`              | Logado    | Lista os favoritos do usuário, com conteúdo e tecnologia. |
+| `POST`   | `/api/favoritos/:conteudoId`  | Logado    | Favorita o conteúdo; repetir não duplica. `404` se o conteúdo não existir. |
+| `DELETE` | `/api/favoritos/:conteudoId`  | Logado    | Remove o favorito do usuário.                        |
+
+Sem sessão válida as três rotas retornam `401`.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

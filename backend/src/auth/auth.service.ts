@@ -75,6 +75,7 @@ export class AuthService {
   // Envio simulado: a resposta é sempre genérica para não revelar cadastros.
   // A redefinição real exigiria um token enviado por e-mail; por isso não há
   // endpoint que troque a senha apenas com o e-mail informado.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   recuperarSenha(_dto: RecuperarSenhaDto): { mensagem: string } {
     return { mensagem: MENSAGEM_RECUPERACAO };
   }

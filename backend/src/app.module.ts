@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriasModule } from './categorias/categorias.module';
 import { ConteudosModule } from './conteudos/conteudos.module';
 import { ExemplosModule } from './exemplos/exemplos.module';
+import { FavoritosModule } from './favoritos/favoritos.module';
 import { HealthModule } from './health/health.module';
 import { PesquisaModule } from './pesquisa/pesquisa.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -33,6 +34,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     TecnologiasModule,
     ConteudosModule,
     ExemplosModule,
+    FavoritosModule,
     PesquisaModule,
   ],
 })

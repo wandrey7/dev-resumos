@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { TecnologiaDetalhada } from '../../core/models/models';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { TecnologiasService } from '../../core/services/tecnologias.service';
 
 type EstadoTecnologia =
@@ -54,7 +55,23 @@ const ESTADO_CARREGANDO: EstadoTecnologia = { tipo: 'carregando' };
               <h2 id="content-title" class="section-title">Resumos e sintaxes</h2>
               @for (conteudo of tecnologia.conteudos; track conteudo.id) {
                 <article class="assunto" [id]="conteudo.slug">
-                  <h3>{{ conteudo.titulo }}</h3>
+                  <div class="assunto-topo">
+                    <h3>{{ conteudo.titulo }}</h3>
+                    <button
+                      type="button"
+                      class="btn-favorito"
+                      [class.ativo]="ehFavorito(conteudo.id)"
+                      [attr.aria-pressed]="ehFavorito(conteudo.id)"
+                      [attr.aria-label]="
+                        ehFavorito(conteudo.id)
+                          ? 'Remover dos favoritos: ' + conteudo.titulo
+                          : 'Favoritar: ' + conteudo.titulo
+                      "
+                      (click)="alternarFavorito(conteudo.id)"
+                    >
+                      <span aria-hidden="true">{{ ehFavorito(conteudo.id) ? '★' : '☆' }}</span>
+                    </button>
+                  </div>
                   <p>{{ conteudo.texto }}</p>
                   @for (exemplo of conteudo.exemplos; track exemplo.id) {
                     <div class="exemplo">
@@ -190,6 +207,44 @@ const ESTADO_CARREGANDO: EstadoTecnologia = { tipo: 'carregando' };
       white-space: pre-wrap;
     }
 
+    .assunto-topo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .assunto-topo h3 {
+      margin: 0;
+    }
+
+    .btn-favorito {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      padding: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .btn-favorito:hover {
+      color: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+
+    .btn-favorito.ativo {
+      color: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+
     .exemplo {
       margin-top: 1.25rem;
     }
@@ -218,6 +273,7 @@ const ESTADO_CARREGANDO: EstadoTecnologia = { tipo: 'carregando' };
 export class TecnologiaComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly tecnologiasService = inject(TecnologiasService);
+  private readonly favoritosService = inject(FavoritosService);
 
   private readonly estado = toSignal(
     this.route.paramMap.pipe(
@@ -248,4 +304,18 @@ export class TecnologiaComponent {
   });
   readonly carregando = computed(() => this.estado().tipo === 'carregando');
   readonly naoEncontrada = computed(() => this.estado().tipo === 'nao-encontrada');
+
+  protected ehFavorito(conteudoId: string): boolean {
+    return this.favoritosService.ehFavorito(conteudoId);
+  }
+
+  protected alternarFavorito(conteudoId: string): void {
+    // Sem sessão o service já redireciona para /login.
+    const erro = () => undefined;
+    if (this.favoritosService.ehFavorito(conteudoId)) {
+      this.favoritosService.remover(conteudoId).subscribe({ error: erro });
+    } else {
+      this.favoritosService.favoritar(conteudoId).subscribe({ error: erro });
+    }
+  }
 }

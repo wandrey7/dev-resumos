@@ -1,7 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { FavoritosService } from '../../core/services/favoritos.service';
 
 @Component({
   selector: 'app-cabecalho',
@@ -19,6 +20,12 @@ import { AuthService } from '../../core/services/auth.service';
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-link">Início</a>
           <a routerLink="/categorias" routerLinkActive="active" class="nav-link">Categorias</a>
           <a routerLink="/pesquisa" routerLinkActive="active" class="nav-link">Pesquisa</a>
+          <a routerLink="/favoritos" routerLinkActive="active" class="nav-link">
+            Favoritos
+            @if (totalFavoritos()) {
+              <span class="favoritos-contador">{{ totalFavoritos() }}</span>
+            }
+          </a>
         </nav>
 
         <!-- Ações do Usuário (Desktop) -->
@@ -77,6 +84,12 @@ import { AuthService } from '../../core/services/auth.service';
         <a routerLink="/" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Início</a>
         <a routerLink="/categorias" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Categorias</a>
         <a routerLink="/pesquisa" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">Pesquisa</a>
+        <a routerLink="/favoritos" (click)="fecharMenuMobile(botaoMenu)" class="mobile-link">
+          Favoritos
+          @if (totalFavoritos()) {
+            <span class="favoritos-contador">{{ totalFavoritos() }}</span>
+          }
+        </a>
 
         <div class="mobile-auth-section">
           <ng-container *ngIf="usuario() as u; else mobileDeslogado">
@@ -98,14 +111,44 @@ import { AuthService } from '../../core/services/auth.service';
       </nav>
     </header>
   `,
+  styles: `
+    .favoritos-contador {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      margin-left: 0.35rem;
+      padding: 0 0.3rem;
+      background: var(--accent-primary);
+      color: #fff;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+  `,
 })
 export class CabecalhoComponent {
   private readonly auth = inject(AuthService);
+  private readonly favoritosService = inject(FavoritosService);
   private readonly router = inject(Router);
 
   readonly usuario = this.auth.usuarioAtual;
   readonly ehAdmin = computed(() => this.usuario()?.perfil === 'admin');
+  readonly totalFavoritos = this.favoritosService.total;
   menuMobileAberto = false;
+
+  constructor() {
+    // Ao entrar/sair da conta, carrega ou zera o contador de favoritos.
+    effect(() => {
+      if (this.usuario()) {
+        this.favoritosService.carregar();
+      } else {
+        this.favoritosService.limpar();
+      }
+    });
+  }
 
   iniciais(nome: string): string {
     return nome.trim().charAt(0).toUpperCase() || '?';

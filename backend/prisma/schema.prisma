@@ -55,6 +55,7 @@ model Conteudo {
   texto        String
   ordem        Int             @default(0)
   exemplos     ExemploCodigo[]
+  favoritos    Favorito[]
   createdAt    DateTime        @default(now()) @map("created_at")
   updatedAt    DateTime        @updatedAt @map("updated_at")
 
@@ -86,8 +87,22 @@ model Usuario {
   perfil       Perfil   @default(usuario)
   senhaHash    String   @map("senha_hash")
   /// Incrementado no logout: tokens com versão anterior deixam de valer.
-  tokenVersion Int      @default(0) @map("token_version")
-  criadoEm     DateTime @default(now()) @map("criado_em")
+  tokenVersion Int        @default(0) @map("token_version")
+  criadoEm     DateTime   @default(now()) @map("criado_em")
+  favoritos    Favorito[]
 
   @@map("usuarios")
+}
+
+model Favorito {
+  id         String   @id @default(uuid())
+  usuarioId  String   @map("usuario_id")
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  conteudoId String   @map("conteudo_id")
+  conteudo   Conteudo @relation(fields: [conteudoId], references: [id], onDelete: Cascade)
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  @@unique([usuarioId, conteudoId])
+  @@index([conteudoId])
+  @@map("favoritos")
 }

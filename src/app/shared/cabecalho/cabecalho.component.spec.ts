@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { CabecalhoComponent } from './cabecalho.component';
 
 describe('CabecalhoComponent', () => {
@@ -13,6 +14,10 @@ describe('CabecalhoComponent', () => {
         {
           provide: AuthService,
           useValue: { usuarioAtual: signal(null), logout: async () => undefined },
+        },
+        {
+          provide: FavoritosService,
+          useValue: { total: signal(0), carregar: () => undefined, limpar: () => undefined },
         },
       ],
     });
