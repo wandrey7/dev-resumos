@@ -82,7 +82,9 @@ describe('Auth (logout invalida o token)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
     jwt = moduleRef.get(JwtService);
   });
@@ -96,7 +98,7 @@ describe('Auth (logout invalida o token)', () => {
       .post('/auth/login')
       .send({ email: 'ana@exemplo.com', senha: 'senha-segura' })
       .expect(201);
-    return resposta.body.access_token as string;
+    return (resposta.body as { access_token: string }).access_token;
   };
 
   const cookiesDaResposta = (resposta: SupertestResponse): string[] =>
@@ -118,8 +120,9 @@ describe('Auth (logout invalida o token)', () => {
   it('aceita o token emitido no login', async () => {
     const token = await entrar();
     const resposta = await perfil(token).expect(200);
-    expect(resposta.body.email).toBe('ana@exemplo.com');
-    expect(resposta.body.tokenVersion).toBeUndefined();
+    const corpo = resposta.body as { email: string; tokenVersion?: number };
+    expect(corpo.email).toBe('ana@exemplo.com');
+    expect(corpo.tokenVersion).toBeUndefined();
   });
 
   it('rejeita o token antigo depois do logout e aceita um novo login', async () => {
@@ -158,7 +161,7 @@ describe('Auth (logout invalida o token)', () => {
       .get('/auth/me')
       .set('Cookie', cookieSessao(login))
       .expect(200);
-    expect(resposta.body.email).toBe('ana@exemplo.com');
+    expect((resposta.body as { email: string }).email).toBe('ana@exemplo.com');
   });
 
   it('logout apaga o cookie e invalida a sessão usada por ele', async () => {

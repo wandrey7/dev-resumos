@@ -86,6 +86,19 @@ export interface ConteudoComExemplos extends Conteudo {
   exemplos: ExemploCodigo[];
 }
 
+/** Conteúdo de um favorito, com a tecnologia resumida pela API. */
+export interface ConteudoFavorito extends Conteudo {
+  tecnologia: Pick<Tecnologia, 'id' | 'nome' | 'slug' | 'descricao'>;
+}
+
+export interface Favorito {
+  id: string;
+  usuarioId: string;
+  conteudoId: string;
+  criadoEm: string;
+  conteudo: ConteudoFavorito;
+}
+
 export interface TecnologiaDetalhada extends TecnologiaComCategoria {
   conteudos: ConteudoComExemplos[];
 }

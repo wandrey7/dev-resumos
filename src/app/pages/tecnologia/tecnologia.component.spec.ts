@@ -5,6 +5,7 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TecnologiaDetalhada } from '../../core/models/models';
 import { API_URL } from '../../core/services/api-url';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { routes } from '../../app.routes';
 import { TecnologiaComponent } from './tecnologia.component';
 
@@ -112,5 +113,41 @@ describe('TecnologiaComponent', () => {
     harness.detectChanges();
 
     expect(harness.routeNativeElement?.textContent).toContain('Ainda não há resumos cadastrados');
+  });
+
+  it('favorita o conteúdo pela estrela e alterna o estado preenchido', async () => {
+    TestBed.inject(FavoritosService).listar().subscribe();
+    http.expectOne(`${API_URL}/favoritos`).flush([]);
+
+    await harness.navigateByUrl('/tecnologia/java', TecnologiaComponent);
+    http.expectOne(`${API_URL}/tecnologias/slug/java`).flush(TECNOLOGIA);
+    harness.detectChanges();
+
+    const pagina = harness.routeNativeElement as HTMLElement;
+    const estrela = pagina.querySelector('.btn-favorito') as HTMLButtonElement;
+    expect(estrela.getAttribute('aria-pressed')).toBe('false');
+
+    estrela.click();
+    const req = http.expectOne(`${API_URL}/favoritos/cnt-arraylist`);
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      id: 'fav-1',
+      usuarioId: 'usr-1',
+      conteudoId: 'cnt-arraylist',
+      criadoEm: '2026-01-01T00:00:00.000Z',
+      conteudo: {
+        ...TECNOLOGIA.conteudos[0],
+        tecnologia: {
+          id: TECNOLOGIA.id,
+          nome: TECNOLOGIA.nome,
+          slug: TECNOLOGIA.slug,
+          descricao: TECNOLOGIA.descricao,
+        },
+      },
+    });
+    harness.detectChanges();
+
+    expect(estrela.getAttribute('aria-pressed')).toBe('true');
+    expect(estrela.textContent).toContain('★');
   });
 });

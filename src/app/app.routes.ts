@@ -32,6 +32,12 @@ export const routes: Routes = [
       import('./pages/tecnologia/tecnologia.component').then((m) => m.TecnologiaComponent),
   },
   {
+    path: 'favoritos',
+    title: 'DevResumos · Favoritos',
+    loadComponent: () =>
+      import('./pages/favoritos/favoritos.component').then((m) => m.FavoritosComponent),
+  },
+  {
     path: 'login',
     title: 'DevResumos · Entrar',
     loadComponent: () =>
